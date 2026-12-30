@@ -95,6 +95,12 @@ jobs:
           python3 tools/apply-mutacabiz-update-110.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
+      - name: Validar cliente de espelhamento
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check "$PROJECT_DIR/app/src/main/assets/mcb-relay.js"
+
       - name: Compilar APK debug
         shell: bash
         run: |
