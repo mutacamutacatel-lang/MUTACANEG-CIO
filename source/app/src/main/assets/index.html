@@ -374,7 +374,7 @@ function mcbLimparRemotosEstado(st){
  var ids=new Set((st.accounts||[]).filter(function(a){return a&&a.origem==='MESH_PUBLICO'}).map(function(a){return String(a.id)}));
  if(Array.isArray(st.products))st.products=st.products.filter(function(x){return !(x&&x.origem==='MESH_PUBLICO')});
  if(Array.isArray(st.accounts))st.accounts=st.accounts.filter(function(a){return !(a&&a.origem==='MESH_PUBLICO')});
- if(Array.isArray(st.publications))st.publications=st.publications.filter(function(x){return !(x&&x.origem==='MESH_PUBLICO')});
+ if(Array.isArray(st.publications))st.publications=st.publications.filter(function(x){return !(x&&(x.origem==='MESH_PUBLICO'||Array.from(ids).some(function(id){return String(x.id)==='vitpub_'+id}))) });
  if(Array.isArray(st.vitrines))st.vitrines=st.vitrines.filter(function(v){return !v||!ids.has(String(v.sellerId))});
  return st;
 }
@@ -424,6 +424,7 @@ let _saveTimer=0;
 function saveStateNow(){if(_saveTimer){clearTimeout(_saveTimer);_saveTimer=0}S._updatedAt=Date.now();let ok=false;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mcbEstadoPersistivel()));ok=true}catch(e){}persistStateToDatabase();return ok}
 /* Agrupa gravações seguidas (menos trabalho no ecrã) e grava de imediato ao sair/minimizar. */
 function saveState(){S._updatedAt=Date.now();if(!_saveTimer)_saveTimer=setTimeout(saveStateNow,1000);return true}
+setTimeout(function(){try{saveState()}catch(e){}},1800);
 /* Garante gravação ao sair/minimizar a app e pede armazenamento persistente ao navegador. */
 try{window.addEventListener('pagehide',()=>{try{saveStateNow()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){try{saveStateNow()}catch(e){}}});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
@@ -11334,7 +11335,8 @@ function aplicarMsg32(m){
  });
  if(novo&&typeof saveState==='function')saveState();
 }
-function enviarMesh32(){
+var ultimaPresencaMesh32=0,ultimoSnapshotMesh32=0;
+function enviarMesh32(forcar){
  try{
   if(!temMesh32())return;
   var snap=snapshotProprio();
@@ -11342,6 +11344,7 @@ function enviarMesh32(){
    var h=String(hashTxt(JSON.stringify(snap.produtos.map(function(p){return [p.id,p.nome,p.preco,p.quantidade]}))));
    if(forcar||h!==hashSnapMesh32||Date.now()-ultimoSnapshotMesh32>15000){hashSnapMesh32=h;ultimoSnapshotMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({app:'MUTACA-BIZ',v:32,ts:Date.now(),parte:0,partes:1,empresaKey:snap.empresaKey,adminId:snap.adminId||adminId32(),
     contaId:snap.conta.id,conta:snap.conta,produtos:snap.produtos,deviceId:deviceId,papel:snap.papel||'',score:+snap.score||0}))}
+   if(Date.now()-ultimaPresencaMesh32>1800){ultimaPresencaMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({tipo:'vitrine-presence',deviceId:deviceId,empresaKey:snap.empresaKey,contaId:snap.conta.id,ts:Date.now()}))}
   }
   var conta=contaVinculada32();if(!conta)return;
   var l=(S.mensagens||[]).filter(function(x){return x&&String(x.fromId)===String(conta.id)}).slice(-30);
@@ -11381,10 +11384,7 @@ function publicar(topic,payload,retain){
 }
 /* Vitrine sem imagem de produto, sem nome ou sem preco NAO e
    aceite nem espelhada, offline nem online (servidor). */
-function produtoValido32(p){
- return !!(p&&String(p.nome||'').trim()&&+p.preco>0&&
-  ((p.imagens&&p.imagens[0])||p.imagem));
-}
+function produtoValido32(p){return !!(p&&String(p.nome||'').trim()&&+p.preco>0);}
 window.__mcbProdutoValido=produtoValido32;
 function snapshotProprio(){
  try{
@@ -27148,6 +27148,13 @@ setTimeout(function(){proteger();
 })();
 </script>
 <script id="mcb-ephemeral-showcase-v2">
+/* GPS foi removido: chamadas antigas ficam inertes e nunca recolhem coordenadas. */
+try{
+ ['gpsCapturar','gpsCapturarWeb','gpsNativoLer','gpsPublicarUltima','mcbGpsResponder32','mcbGpsRealOnline','mcbGpsRealOffline'].forEach(function(k){try{window[k]=function(){return null}}catch(e){}});
+ if(window.indexedDB)try{indexedDB.deleteDatabase('mcbImgs35')}catch(e){}
+ try{localStorage.removeItem('mcb_espelho_vitrine_v32')}catch(e){}
+}catch(e){}
+
 (function(){
  'use strict';var relayHashes={};
  function snapshotRelay(){try{var s=typeof snapshotProprio==='function'?snapshotProprio():null;if(!s)return null;
