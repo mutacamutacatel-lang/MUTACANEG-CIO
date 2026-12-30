@@ -1,4 +1,4 @@
-name: Compilar MUTACABIZ 1.8.0
+name: Compilar MUTACABIZ 1.9.0
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build-mutacanegocio.yml'
       - 'tools/apply-mutacabiz-update.py'
       - 'tools/apply-mutacabiz-image-local.py'
+      - 'tools/apply-mutacabiz-update-190.py'
       - 'tools/apply-mcb-device-fixes.py'
       - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
   workflow_dispatch:
@@ -79,18 +80,25 @@ jobs:
           python3 tools/apply-mutacabiz-image-local.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
+      - name: Aplicar actualização nativa e segurança MUTACABIZ 1.9.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply-mutacabiz-update-190.py "$PROJECT_DIR"
+          python3 "$PROJECT_DIR/tools/check_contract.py"
+
       - name: Preparar código-fonte actualizado para análise
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/output"
           cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_SOURCE.zip" .
+          zip -qr "$GITHUB_WORKSPACE/output/MUTACABIZ_1.9.0_SOURCE.zip" .
 
       - name: Publicar código-fonte actualizado
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACABIZ-1.8.0-source
+          name: MUTACABIZ-1.9.0-source
           path: output/MUTACABIZ_1.8.0_SOURCE.zip
           if-no-files-found: error
           retention-days: 7
@@ -112,14 +120,14 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACABIZ_1.9.0_debug.apk"
           test -s "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
           ls -lh "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACABIZ-1.8.0-debug-apk
+          name: MUTACABIZ-1.9.0-debug-apk
           path: output/MUTACABIZ_1.8.0_debug.apk
           if-no-files-found: error
           retention-days: 30
