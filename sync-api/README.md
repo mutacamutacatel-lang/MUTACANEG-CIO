@@ -1,22 +1,42 @@
-# MUTACABIZ Sync API
+# MUTACABIZ Relay — servidor sem armazenamento
 
-API independente para operações incrementais por empresa/dispositivo, com PostgreSQL persistente.
+Este serviço é exclusivamente um retransmissor em tempo real. Não usa PostgreSQL, Redis, disco, filas persistentes nem armazenamento de vitrines, mensagens, SMS, comentários ou likes.
 
-## Endpoints
-- `GET /health`
-- `POST /v1/company/enroll` — registo inicial, exclusivamente no dispositivo ADMIN, protegido por código de activação configurado apenas no Railway.
-- `POST /v1/sync/push` — lotes de até 50 operações; idempotência por `(company_id, op_id)`.
-- `GET /v1/sync/pull?since=<seq>&limit=200` — operações posteriores ao cursor, sem eco para o dispositivo de origem.
+## Responsabilidades
+- Descoberta de dispositivos online por sala privada derivada localmente da chave da empresa.
+- Retransmissão em tempo real de presença, vitrines, mensagens, SMS, comentários, likes e confirmações.
+- Encaminhamento apenas para sockets ligados. Se o destinatário estiver offline, o relay não guarda nem enfileira o conteúdo.
+- Limite de tráfego de aplicação: 512.000 bytes por hora por dispositivo (0,5 MB decimal). Contabiliza quadros recebidos e enviados pelo relay; overhead de rede/TLS do operador não está incluído.
+- Heartbeat WebSocket de 2 segundos para detectar desconexões rapidamente.
 
-## Autenticação e activação
-O segredo de activação `MCB_SYNC_ENROLLMENT_KEY` é apenas variável secreta do Railway; nunca deve ser incluído no APK ou repositório. O administrador regista a empresa uma única vez enviando companyId, deviceId, a chave mesh existente da empresa e role=ADMIN por HTTPS. O servidor guarda apenas hash scrypt com salt aleatório. Os pedidos seguintes enviam a chave mesh existente em `X-MCB-Key` sobre HTTPS e são validados contra o hash guardado. Não existe substituição automática da chave de uma empresa já registada.
+## Proibições
+- Não guardar vitrines, imagens, conversas, SMS, comentários ou likes.
+- Não guardar perfis, produtos, estoque, caixa ou dados da empresa.
+- Não usar base de dados persistente.
+- Não usar GPS nem recolher localização.
+- Não sincronizar páginas completas nem imagens.
 
-## Variáveis Railway
-- `DATABASE_URL` — referência privada ao PostgreSQL.
-- `MCB_SYNC_ENROLLMENT_KEY` — código de activação aleatório longo, definido como variável secreta no Railway.
-- `PORT` — atribuído pelo Railway.
-- `PGSSL` — opcional; `disable` apenas para desenvolvimento local.
+## Protocolo WebSocket
+Endpoint: GET /v1/relay. Primeiro quadro:
+{"type":"hello","company":"ID_EMPRESA","device":"ID_DISPOSITIVO","roomToken":"64-hex"}
+O roomToken deve ser derivado no dispositivo por HMAC-SHA256 da chave local da empresa e do contexto fixo MUTACABIZ-RELAY-v1. A chave original nunca deve ser enviada. Todos os dispositivos da mesma empresa derivam o mesmo token.
 
-## Contrato da operação
-`{opId, entity, entityId, field, value, version:{counter,deviceId}, deleted?}`.
-O servidor rejeita valores/imagens base64 e chaves de imagem. O cliente deve guardar a fila localmente e só removê-la após ACK correspondente. Nunca enviar imagens, páginas inteiras ou snapshots.
+Eventos permitidos após autenticação:
+- ping, presence:request
+- showcase:announce, showcase:withdraw
+- message:deliver, sms:deliver, comment:deliver, like:deliver, delivery:ack
+
+Os conteúdos são retransmitidos sem persistência. Vitrines devem conter apenas campos de texto/número pequenos; nunca imagens ou HTML. O cliente solicita anúncios de vitrine aos pares online ao entrar na rede, sem depender de snapshots guardados pelo relay.
+
+## Railway
+- Build a partir de sync-api/Dockerfile.
+- Não configurar DATABASE_URL, PostgreSQL ou Redis.
+- Apenas PORT (fornecido pelo Railway) é necessário.
+- Uma instância mantém apenas sockets e presença transitória em memória. Reiniciar limpa toda a presença; os dispositivos reconectam e anunciam novamente.
+
+## Limites
+O orçamento de 0,5 MB/h limita os quadros de aplicação contabilizados pelo relay. O tráfego real da operadora será ligeiramente superior devido a TLS/TCP/WebSocket e metadados de rede. Ao atingir o limite, o socket é fechado até à janela seguinte. O APK deve reduzir frequência, compactar JSON e não enviar imagens.
+O objectivo de espelhamento até 4 segundos depende também da rede e do estado do Android; não é uma garantia em todas as condições.
+
+## Trabalho ainda necessário no APK
+Implementar WebSocket, derivação local do roomToken, aplicação de eventos sem bloquear a interface, armazenamento local apenas da vitrine própria e de mensagens persistentes, remoção de vitrines remotas quando a presença expirar, remoção de permissões/código GPS e partilha de presença pela Mesh local sem depender do relay de Internet.
