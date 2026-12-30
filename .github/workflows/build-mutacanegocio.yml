@@ -11,6 +11,12 @@ on:
       - 'tools/apply-mutacabiz-update-110.py'
       - 'tools/apply-mcb-device-fixes.py'
       - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
+      - 'source/**'
+      - 'tools/apply-mutacabiz-update.py'
+      - 'tools/apply-mutacabiz-image-local.py'
+      - 'tools/apply-mutacabiz-update-190.py'
+      - 'tools/apply-mutacabiz-update-110.py'
+      - 'tools/apply-mcb-device-fixes.py'
   workflow_dispatch:
 
 permissions:
@@ -67,12 +73,6 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Aplicar correcções GPS e Google Maps
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 tools/apply-mcb-device-fixes.py "$PROJECT_DIR"
-
       - name: Aplicar actualização MUTACABIZ 1.8.0
         shell: bash
         run: |
@@ -81,7 +81,7 @@ jobs:
           python3 tools/apply-mutacabiz-image-local.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
-      - name: Aplicar actualização nativa e segurança MUTACABIZ 1.9.0
+      - name: Aplicar actualização nativa e segurança MUTACABIZ 1.9.0 sem GPS
         shell: bash
         run: |
           set -euo pipefail
