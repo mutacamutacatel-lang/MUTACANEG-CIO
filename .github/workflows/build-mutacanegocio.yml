@@ -1,15 +1,17 @@
-name: Compilar MUTACANEGOCIO 1.7.9
+name: Compilar MUTACABIZ 1.8.0
 
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/build-mutacanegocio.yml'
+      - 'tools/apply-mutacabiz-update.py'
+      - 'tools/apply-mcb-device-fixes.py'
       - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -29,22 +31,37 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extrair projecto Android do ZIP
+      - name: Preparar código-fonte independente do ZIP
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip"
-          test -s "$ZIP"
-          mkdir -p extracted
-          unzip -q "$ZIP" -d extracted
-          echo "Conteúdo extraído:"
-          find extracted -maxdepth 4 -type f | head -200
-          BUILD_FILE="$(find extracted -type f -name settings.gradle -o -name settings.gradle.kts | head -1)"
-          if [ -z "$BUILD_FILE" ]; then
-            echo "::error::O ZIP não contém settings.gradle/settings.gradle.kts."
-            exit 1
+          if [ -f "$GITHUB_WORKSPACE/source/settings.gradle" ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE/source"
+            echo "Código-fonte versionado encontrado: source/"
+          else
+            ZIP="MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip"
+            test -s "$ZIP"
+            mkdir -p extracted
+            unzip -q "$ZIP" -d extracted
+            BUILD_FILE="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)"
+            if [ -z "$BUILD_FILE" ]; then
+              echo "::error::Não foi encontrado settings.gradle no código-fonte inicial."
+              exit 1
+            fi
+            ORIGINAL_DIR="$(dirname "$BUILD_FILE")"
+            mkdir -p source
+            cp -a "$ORIGINAL_DIR"/. source/
+            PROJECT_DIR="$GITHUB_WORKSPACE/source"
+            # Registar a árvore de código-fonte no repositório. As próximas
+            # compilações passam a usar source/ e deixam de depender do ZIP.
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add source
+            if ! git diff --cached --quiet; then
+              git commit -m "Versionar código-fonte Android do MUTACABIZ"
+              git push origin HEAD:main
+            fi
           fi
-          PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Aplicar correcções GPS e Google Maps
@@ -52,24 +69,27 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/apply-mcb-device-fixes.py "$PROJECT_DIR"
-          if [ -f "$PROJECT_DIR/tools/check_contract.py" ]; then
-            python3 "$PROJECT_DIR/tools/check_contract.py"
-          fi
 
-      - name: Preparar cópia do código-fonte extraído para análise
+      - name: Aplicar actualização MUTACABIZ 1.8.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply-mutacabiz-update.py "$PROJECT_DIR"
+          python3 "$PROJECT_DIR/tools/check_contract.py"
+
+      - name: Preparar código-fonte actualizado para análise
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cd extracted
-          zip -qr "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_SOURCE.zip" .
-          cd "$GITHUB_WORKSPACE"
+          cd "$PROJECT_DIR"
+          zip -qr "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_SOURCE.zip" .
 
-      - name: Publicar código-fonte extraído para análise
+      - name: Publicar código-fonte actualizado
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.7.9-source
-          path: output/MUTACANEGOCIO_SOURCE.zip
+          name: MUTACABIZ-1.8.0-source
+          path: output/MUTACABIZ_1.8.0_SOURCE.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -78,10 +98,9 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace assembleDebug
+          gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Localizar e validar APK
-        id: apk
         shell: bash
         run: |
           set -euo pipefail
@@ -91,20 +110,14 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.9_debug.apk"
-          echo "apk_path=output/MUTACANEGOCIO_1.7.9_debug.apk" >> "$GITHUB_OUTPUT"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.9_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
 
-      - name: Publicar APK como artefacto
+      - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.7.9-debug-apk
-          path: output/MUTACANEGOCIO_1.7.9_debug.apk
+          name: MUTACABIZ-1.8.0-debug-apk
+          path: output/MUTACABIZ_1.8.0_debug.apk
           if-no-files-found: error
           retention-days: 30
-
-# Build solicitado para o APK 1.7.9.
-
-# Execução de compilação corrigida.
-
-# Nova compilação solicitada a partir do pacote ZIP actualizado.
