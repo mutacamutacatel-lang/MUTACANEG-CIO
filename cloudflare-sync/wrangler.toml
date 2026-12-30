@@ -1,0 +1,10 @@
+name = "mutacabiz-sync-api"
+main = "src/index.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mutacabiz-sync-db"
+database_id = "D1_DATABASE_ID_PLACEHOLDER"
+migrations_dir = "migrations"
