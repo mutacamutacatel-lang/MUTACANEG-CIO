@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Mutaca" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="android:statusBarColor">#1b3560</item>
+    </style>
+</resources>

@@ -1,0 +1,3 @@
+Este build-apk.yml ja vai dentro do ZIP em .github/workflows/build-apk.yml.
+Se enviares os ficheiros um a um pelo site do GitHub, cria o ficheiro
+.github/workflows/build-apk.yml e cola o conteudo deste build-apk.yml.
