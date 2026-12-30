@@ -59,11 +59,13 @@ app.get("/health", async () => ({
 app.get("/v1/relay", { websocket: true }, (socket) => {
   let peer = null;
   socket.isAlive = true;
-  socket.on("pong", () => { socket.isAlive = true; });
+  socket.lastSeenAt = Date.now();
+  socket.on("pong", () => { socket.isAlive = true; socket.lastSeenAt = Date.now(); });
   socket.on("message", (raw) => {
     const incomingBytes = raw.length;
+    socket.lastSeenAt = Date.now();
     if (incomingBytes > MAX_FRAME) return socket.close(1009, "quadro demasiado grande");
-    if (peer && !charge(peer, incomingBytes)) return socket.close(4008, "limite de dados por hora atingido");
+    if (peer && !charge(peer, incomingBytes)) return socket.close(4008, "limite diário de dados atingido");
     let frame;
     try { frame = JSON.parse(raw.toString()); } catch { return socket.close(1007, "JSON inválido"); }
 
@@ -106,7 +108,7 @@ app.get("/v1/relay", { websocket: true }, (socket) => {
 const heartbeat = setInterval(() => {
   for (const [socket] of sockets) {
     if (socket.readyState !== 1) continue;
-    if (!socket.isAlive) { try { socket.terminate(); } catch {} continue; }
+    if (!socket.isAlive || Date.now() - socket.lastSeenAt > DEAD_AFTER_MS) { try { socket.terminate(); } catch {} continue; }
     socket.isAlive = false;
     try { socket.ping(); } catch { try { socket.terminate(); } catch {} }
   }
