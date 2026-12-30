@@ -72,3 +72,5 @@ jobs:
           path: output/MUTACANEGOCIO_1.7.9_debug.apk
           if-no-files-found: error
           retention-days: 30
+
+# Build solicitado para o APK 1.7.9.
