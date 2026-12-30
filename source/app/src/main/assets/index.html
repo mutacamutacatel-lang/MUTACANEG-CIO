@@ -24,7 +24,7 @@ addEventListener('popstate',function(e){if(window.mcbvVoltarInterno&&window.mcbv
 <script>/* reenviar e receber de novo as vitrines, uma só vez */
 try{if(!localStorage.getItem('mcb_reparo_espelho_2')){Object.keys(localStorage).forEach(function(k){if(/mcb_(enviado_v35|pub_hash_v36|snap_hash_v36|img_ok_)/.test(k))localStorage.removeItem(k)});localStorage.setItem('mcb_reparo_espelho_2','1')}}catch(e){}</script>
 <script>/* partilha só com rede ou mesh nativa */
-window.mcbRede=function(){if(navigator.onLine!==false)return true;try{return MN_MESH.peers>0&&Date.now()-MN_MESH.lastRx<30000}catch(e){return false}};
+window.mcbRede=function(){try{if(window.MCBRelay&&window.MCBRelay.isOnline())return true}catch(e){}try{return MN_MESH.peers>0&&Date.now()-MN_MESH.lastRx<4500}catch(e){return false}};
 addEventListener('storage',function(e){if(!mcbRede())e.stopImmediatePropagation()},true);
 [window.BroadcastChannel&&[BroadcastChannel,'postMessage'],window.RTCDataChannel&&[RTCDataChannel,'send']].forEach(function(x){if(!x)return;var p=x[0].prototype,o=p[x[1]];p[x[1]]=function(){if(mcbRede())return o.apply(this,arguments)}});
 window.mcbEhFunc=function(){try{if(localStorage.getItem('mcb_aparelho_func')==='1')return true;if(typeof mgFuncionarioVinculado==='function'&&mgFuncionarioVinculado())return true;return /FUNCION/i.test(String(S.user.tipo||S.user.tipoUtilizador||S.user.papel||''))}catch(e){return false}};</script>
@@ -369,6 +369,18 @@ const DEFAULT_STATE=()=>({
 });
 let S=(()=>{try{return Object.assign(DEFAULT_STATE(),JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'))}catch(e){return DEFAULT_STATE()}})();
 for(const k of ['accounts','deliveryCenters','publications','otherLinks','history'])if(!Array.isArray(S[k]))S[k]=[];
+function mcbLimparRemotosEstado(st){
+ if(!st||typeof st!=='object')return st;
+ var ids=new Set((st.accounts||[]).filter(function(a){return a&&a.origem==='MESH_PUBLICO'}).map(function(a){return String(a.id)}));
+ if(Array.isArray(st.products))st.products=st.products.filter(function(x){return !(x&&x.origem==='MESH_PUBLICO')});
+ if(Array.isArray(st.accounts))st.accounts=st.accounts.filter(function(a){return !(a&&a.origem==='MESH_PUBLICO')});
+ if(Array.isArray(st.publications))st.publications=st.publications.filter(function(x){return !(x&&x.origem==='MESH_PUBLICO')});
+ if(Array.isArray(st.vitrines))st.vitrines=st.vitrines.filter(function(v){return !v||!ids.has(String(v.sellerId))});
+ return st;
+}
+function mcbEstadoPersistivel(){var cp;try{cp=structuredClone(S)}catch(e){cp=JSON.parse(JSON.stringify(S))}return mcbLimparRemotosEstado(cp)}
+mcbLimparRemotosEstado(S);
+
 if(!S.page)S.page='WORLD';
 if(!S.page)S.page=S.geoScope==='COUNTRY'?'COUNTRY':'WORLD';
 if(!S.categoryType)S.categoryType='';
@@ -397,19 +409,19 @@ async function persistStateToDatabase(){
     window.__mcbPersistT=setTimeout(persistStateToDatabase,5000);return;}
   window.__mcbPersistEm=Date.now();
   const db=await openPersistentDatabase();if(!db)return;
-  try{await new Promise((resolve,reject)=>{const tx=db.transaction(DATABASE_STORE,'readwrite');tx.objectStore(DATABASE_STORE).put({id:'application',updatedAt:S._updatedAt||Date.now(),state:(()=>{try{return structuredClone(S)}catch(e){return JSON.parse(JSON.stringify(S))}})()});tx.oncomplete=resolve;tx.onerror=reject;tx.onabort=reject;});}catch(e){}
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction(DATABASE_STORE,'readwrite');tx.objectStore(DATABASE_STORE).put({id:'application',updatedAt:S._updatedAt||Date.now(),state:mcbEstadoPersistivel()});tx.oncomplete=resolve;tx.onerror=reject;tx.onabort=reject;});}catch(e){}
 }
 async function restorePersistentDatabase(){
   const db=await openPersistentDatabase();if(!db)return false;
   try{
     const record=await new Promise((resolve,reject)=>{const tx=db.transaction(DATABASE_STORE,'readonly');const req=tx.objectStore(DATABASE_STORE).get('application');req.onsuccess=()=>resolve(req.result||null);req.onerror=reject;});
     if(!record||!record.state)return false;
-    if(Number(record.updatedAt||record.state._updatedAt||0)>=Number(S._updatedAt||0)){const base=DEFAULT_STATE();S=Object.assign(base,record.state||{});for(const k of ['accounts','deliveryCenters','publications','otherLinks','history','notifications','comments','institutions','intermediations','customLocations','directContacts','products','services','announcements'])if(!Array.isArray(S[k]))S[k]=[];if(typeof S.logged!=='boolean')S.logged=false;if(!S.user||typeof S.user!=='object')S.user=null;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(S))}catch(e){}return true;}
+    if(Number(record.updatedAt||record.state._updatedAt||0)>=Number(S._updatedAt||0)){const base=DEFAULT_STATE();S=Object.assign(base,record.state||{});mcbLimparRemotosEstado(S);for(const k of ['accounts','deliveryCenters','publications','otherLinks','history','notifications','comments','institutions','intermediations','customLocations','directContacts','products','services','announcements'])if(!Array.isArray(S[k]))S[k]=[];if(typeof S.logged!=='boolean')S.logged=false;if(!S.user||typeof S.user!=='object')S.user=null;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mcbEstadoPersistivel()))}catch(e){}return true;}
   }catch(e){}
   return false;
 }
 let _saveTimer=0;
-function saveStateNow(){if(_saveTimer){clearTimeout(_saveTimer);_saveTimer=0}S._updatedAt=Date.now();let ok=false;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(S));ok=true}catch(e){}persistStateToDatabase();return ok}
+function saveStateNow(){if(_saveTimer){clearTimeout(_saveTimer);_saveTimer=0}S._updatedAt=Date.now();let ok=false;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mcbEstadoPersistivel()));ok=true}catch(e){}persistStateToDatabase();return ok}
 /* Agrupa gravações seguidas (menos trabalho no ecrã) e grava de imediato ao sair/minimizar. */
 function saveState(){S._updatedAt=Date.now();if(!_saveTimer)_saveTimer=setTimeout(saveStateNow,1000);return true}
 /* Garante gravação ao sair/minimizar a app e pede armazenamento persistente ao navegador. */
@@ -11328,7 +11340,7 @@ function enviarMesh32(){
   var snap=snapshotProprio();
   if(snap){
    var h=String(hashTxt(JSON.stringify(snap.produtos.map(function(p){return [p.id,p.nome,p.preco,p.quantidade]}))));
-   if(h!==hashSnapMesh32){hashSnapMesh32=h;window.mcbMeshPublico(JSON.stringify({app:'MUTACA-BIZ',v:32,ts:Date.now(),parte:0,partes:1,empresaKey:snap.empresaKey,adminId:snap.adminId||adminId32(),
+   if(forcar||h!==hashSnapMesh32||Date.now()-ultimoSnapshotMesh32>15000){hashSnapMesh32=h;ultimoSnapshotMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({app:'MUTACA-BIZ',v:32,ts:Date.now(),parte:0,partes:1,empresaKey:snap.empresaKey,adminId:snap.adminId||adminId32(),
     contaId:snap.conta.id,conta:snap.conta,produtos:snap.produtos,deviceId:deviceId,papel:snap.papel||'',score:+snap.score||0}))}
   }
   var conta=contaVinculada32();if(!conta)return;
@@ -11337,7 +11349,7 @@ function enviarMesh32(){
   if(l.length&&hm!==hashMsgMesh32){hashMsgMesh32=hm;window.mcbMeshPublico(JSON.stringify({tipo:'msg',deviceId:deviceId,lista:l}))}
  }catch(e){}
 }
-setInterval(enviarMesh32,5000);
+setInterval(enviarMesh32,2000);
 function publicar(topic,payload,retain){
  var _reg=null,_h='';
  try{_reg=JSON.parse(lsGet('mcb_pub_hash_v36')||'{}');
@@ -11387,33 +11399,25 @@ function snapshotProprio(){
   });
   if(!prods.length)return null;
   var ps=papelScore32(conta);
-  var gpsConta=(conta.gps&&conta.gps.verificado&&conta.gps.fonte==='GPS_AUTOMATICO')?conta.gps
-    :((S.user&&S.user.gps&&S.user.gps.verificado&&S.user.gps.fonte==='GPS_AUTOMATICO')?S.user.gps:null);
-  var antesLoja=(gpsConta&&gpsConta.declaradoAntes)||{};
-  var realDisp=(gpsConta&&gpsConta.real)||{};
-  var migrarLoja=!!(antesLoja.provincia&&realDisp.provincia&&
-    String(conta.provincia||'').toLowerCase()===String(realDisp.provincia).toLowerCase()&&
-    String(antesLoja.provincia).toLowerCase()!==String(realDisp.provincia).toLowerCase());
-  var lojaConta=migrarLoja?antesLoja:((conta.loja&&conta.loja.provincia)?conta.loja:{
-    pais:conta.pais||'',provincia:conta.provincia||'',municipio:conta.municipio||'',
-    comuna:conta.comuna||'',bairro:conta.bairro||'',
-    localizacao:conta.localizacao||'',endereco:conta.endereco||''});
-  var basico={id:assoc,empresaKey:empresaKeyDe(conta),nome:conta.nome||'',nomePessoa:conta.nomePessoa||conta.nome||(S.user&&S.user.nome)||'',
+  var lojaConta=(conta.loja&&conta.loja.provincia)?conta.loja:{
+     pais:conta.pais||'',provincia:conta.provincia||'',municipio:conta.municipio||'',
+     comuna:conta.comuna||'',bairro:conta.bairro||'',
+     localizacao:conta.localizacao||'',endereco:conta.endereco||''};
+   var basico={id:assoc,empresaKey:empresaKeyDe(conta),nome:conta.nome||'',nomePessoa:conta.nomePessoa||conta.nome||(S.user&&S.user.nome)||'',
    vendedor:conta.vendedor||conta.empresa||'',
    empresa:conta.empresa||conta.vendedor||'',telefone:conta.telefone||'',whatsapp:conta.whatsapp||'',
    pais:lojaConta.pais||'',provincia:lojaConta.provincia||'',municipio:lojaConta.municipio||'',
    comuna:lojaConta.comuna||'',bairro:lojaConta.bairro||'',loja:lojaConta,
    tipo:conta.tipo||conta.tipoUtilizador||'',
    tipoEstabelecimento:conta.tipoEstabelecimento||'',
-   foto:conta.foto||'',localizacao:lojaConta.localizacao||conta.localizacao||'',
+   foto:'',localizacao:lojaConta.localizacao||conta.localizacao||'',
    endereco:lojaConta.endereco||conta.endereco||'',
-   gps:gpsConta,gpsEstado:conta.gpsEstado||(S.user&&S.user.gpsEstado)||'',
-   latitude:gpsConta?gpsConta.lat:'',longitude:gpsConta?gpsConta.lng:''};
+   };
   var lista=prods.map(function(p){
    var img=(p.imagens&&p.imagens[0])||p.imagem||'';
    return {id:String(p.id),nome:p.nome,preco:+p.preco||0,desconto:+p.desconto||0,
     quantidade:+p.quantidade||0,categoria:p.categoria||'Diversos',descricao:p.descricao||'',
-    unidade:p.unidade||'',imagens:img?[img]:[],ownerId:assoc,
+    unidade:p.unidade||'',imagens:[],ownerId:assoc,
     dataCadastro:p.dataCadastro||'',dataAtualizacao:p.dataAtualizacao||''};
   });
   return {conta:basico,produtos:lista,empresaKey:empresaKeyDe(conta),adminId:adminId32(),contaId:assoc,
@@ -11635,7 +11639,7 @@ function guardarEspelho(snap,ts,proprio){
  var atual=espelhos[snap.empresaKey];
  var novo={empresaKey:snap.empresaKey,adminId:snap.adminId||'',contaId:snap.contaId||(snap.conta&&snap.conta.id)||'',conta:snap.conta,produtos:snap.produtos||[],
   ts:ts||Date.now(),score:+snap.score||0,papel:snap.papel||'',
-  deviceId:snap.deviceId||'',vistoEm:Date.now()};
+  deviceId:snap.deviceId||'',vistoEm:Date.now(),relayOnly:!!snap.relayOnly};
  if(atual&&!proprio){
   /* v34: mesmo dispositivo+Administrador, ultima conta substitui a fantasma */
   var mesmaFonte=atual.deviceId&&novo.deviceId&&atual.deviceId===novo.deviceId&&String(atual.conta&&atual.conta.id)!==String(novo.conta&&novo.conta.id);
@@ -11644,21 +11648,7 @@ function guardarEspelho(snap,ts,proprio){
   else if(novo.score===atual.score&&novo.ts<atual.ts)return;
  }
  espelhos[snap.empresaKey]=novo;
- clearTimeout(espelhoTimer);
- espelhoTimer=setTimeout(function(){
-  try{
-   var txt=JSON.stringify(espelhos);
-   if(txt.length>900000){
-    var leve={};Object.keys(espelhos).forEach(function(k){
-     var e=espelhos[k];
-     leve[k]=Object.assign({},e,{produtos:(e.produtos||[]).map(function(p){
-      var q=Object.assign({},p);q.imagens=[];return q;})});
-    });
-    txt=JSON.stringify(leve);
-   }
-   lsSet('mcb_espelho_vitrine_v32',txt);
-  }catch(e){}
- },800);
+ /* vitrines secundárias permanecem apenas em memória. */
 }
 function publicarEspelhos(forcar){
  return; /* cada dispositivo envia apenas 1 espelhamento: o seu */
@@ -12267,7 +12257,9 @@ function aplicarRemoto(msg){
  try{
   if(!msg)return;
   /* partes das fotos (não trazem app/v): tratar antes do filtro, senão a vitrine fica sem foto e é rejeitada */
-  if(msg.tipo==='img'||msg.tipo==='tem'||msg.tipo==='pede'){tratarImg32(msg);return}
+  if(msg.tipo==='img'||msg.tipo==='tem'||msg.tipo==='pede')return;
+   if(msg.tipo==='vitrine-presence-request'){enviarMesh32(true);return}
+   if(msg.tipo==='vitrine-presence'){Object.keys(espelhos).forEach(function(k){var e=espelhos[k];if(e&&e.deviceId===msg.deviceId)e.vistoEm=Date.now()});return}
   /* so conecta o app original nao adulterado da MUTACA-BIZ */
   if(msg.app&&msg.app!=='MUTACA-BIZ')return;
   if(!msg.app&&msg.v!==32)return;
@@ -12277,7 +12269,7 @@ function aplicarRemoto(msg){
   if(msg.tipo==='teste'){guardarTeste32(msg.testeHash,msg);return}
    if(msg.tipo==='apagado'){if(msg.deviceId!==deviceId)aplicarApagado32(msg);else guardarApagado32(msg);return}
    if(msg.tipo==='activacao')return;
-   if(msg.tipo==='gpsresp'){aplicarGpsResp32(msg);return}
+   if(msg.tipo==='gpsresp'||msg.tipo==='gpsped')return
    if(msg.tipo==='gpsped'||msg.tipo==='acelera'){
     if(msg.deviceId!==deviceId){
      var _mc=contaVinculada32(),_cfg=mnCfg32();
@@ -12430,26 +12422,10 @@ function ligarBroker(b,atraso){
  }
  setTimeout(connect,atraso||0);return c;
 }
-/* espelho guardado neste dispositivo: vitrine visivel logo ao abrir,
-   mesmo antes de a nuvem responder e mesmo sem conta */
-try{
- var guardado=JSON.parse(lsGet('mcb_espelho_vitrine_v32')||'null');
- if(guardado&&typeof guardado==='object')espelhos=guardado;
- setTimeout(function(){
-  var u=ultimaConta32();
-  Object.keys(espelhos).forEach(function(k){var e=espelhos[k];if(u&&e&&e.deviceId===deviceId&&e.conta&&String(e.conta.id)!==u.contaId)delete espelhos[k]});
-  Object.keys(espelhos).forEach(function(k){aplicarComImg32(espelhos[k],espelhos[k].ts)});
-  guardaVisitante32();
- },900);
-}catch(e){}
-brokers.slice(0,3).forEach(function(b,i){ligarBroker(b,i*700)}); /* 3 servidores; o pesado segue só por 1 */
-window.__mcbPublicar32=function(){acelerarEspelhamentoReciproco32(false)};
-setInterval(function(){if(!document.hidden)publicarSnapshot(false)},15000);
-setInterval(function(){if(!document.hidden)publicarPresenca32()},20000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)publicarPresenca32()});
-setInterval(function(){if(!document.hidden)publicarSocial32(false)},8000);setTimeout(publicarPresenca32,3000);
-setInterval(function(){publicarEspelhos(false)},120000);
-setInterval(function(){if(!document.hidden)guardaVisitante32()},2000);
+/* Brokers MQTT antigos usavam RETAIN e guardavam vitrines no servidor: desactivados. */
+try{localStorage.removeItem('mcb_espelho_vitrine_v32')}catch(e){}
+espelhos={};
+window.__mcbPublicar32=function(){try{enviarMesh32(true)}catch(e){}};
 /* v34: globos MUNDO e PAIS da VITRINE GERAL piscam e giram com
    vermelho, azul, violeta, amarelo, verde e branco quando ha acesso
    reciproco (internet/mesh Wi-Fi/Bluetooth). Sem acesso, parados. */
@@ -27169,6 +27145,41 @@ setTimeout(function(){proteger();
   window.mcbBackHandled=function(){return window.mcbvVoltarInterno()||(antes?antes.apply(this,arguments):false)};
   if(limpar()){try{saveState();window.renderApp()}catch(e){}}
 },1500);
+})();
+</script>
+<script id="mcb-ephemeral-showcase-v2">
+(function(){
+ 'use strict';var relayHashes={};
+ function snapshotRelay(){try{var s=typeof snapshotProprio==='function'?snapshotProprio():null;if(!s)return null;
+  var c=Object.assign({},s.conta||{});['gps','gpsEstado','latitude','longitude','foto','fotoRef'].forEach(function(k){delete c[k]});
+  var products=(s.produtos||[]).map(function(p){var q=Object.assign({},p);delete q.imagem;delete q.foto;delete q.fotoRef;q.imagens=[];return q});
+  return {conta:c,produtos:products,empresaKey:s.empresaKey,adminId:s.adminId,contaId:s.contaId,deviceId:s.deviceId,papel:s.papel,score:s.score,relayOnly:true};
+ }catch(e){return null}}
+ function publish(){try{if(!window.MCBRelay||!MCBRelay.isOnline())return false;var s=snapshotRelay();if(!s){MCBRelay.withdrawShowcase();return false}
+  var h=String(hashTxt(JSON.stringify(s)));if(relayHashes.current===h)return true;if(MCBRelay.publishShowcase(s)){relayHashes.current=h;return true}
+ }catch(e){}return false}
+ function removeRemote(id){try{var ids=new Set();Object.keys(espelhos||{}).forEach(function(k){var e=espelhos[k];if(e&&e.relayOnly&&(!id||String(e.deviceId)===String(id))){if(e.conta&&e.conta.id)ids.add(String(e.conta.id));delete espelhos[k]}});
+  ids.forEach(function(cid){if(Object.keys(espelhos||{}).some(function(k){var e=espelhos[k];return e&&e.conta&&String(e.conta.id)===cid}))return;
+   S.products=(S.products||[]).filter(function(p){return !(p&&p.origem==='MESH_PUBLICO'&&String(p.ownerId)===cid)});
+   S.accounts=(S.accounts||[]).filter(function(a){return !(a&&a.origem==='MESH_PUBLICO'&&String(a.id)===cid)});
+   S.vitrines=(S.vitrines||[]).filter(function(v){return String(v.sellerId)!==cid});
+   S.publications=(S.publications||[]).filter(function(p){return String(p.id)!=='vitpub_'+cid});
+  });if(ids.size&&typeof renderApp==='function')renderApp()}catch(e){}}
+ function applyRemote(items){var active={};(items||[]).forEach(function(v){if(!v||!v.showcase||!v.showcase.conta)return;
+  var s=Object.assign({},v.showcase,{relayOnly:true});active[String(v.device)]=true;try{aplicarSnapshot32(s,v.seenAt||Date.now())}catch(e){}});
+  Object.keys(espelhos||{}).forEach(function(k){var e=espelhos[k];if(e&&e.relayOnly&&!active[String(e.deviceId)])removeRemote(e.deviceId)})}
+ if(window.MCBRelay){MCBRelay.on('online',publish);MCBRelay.on('presence-request',publish);MCBRelay.on('showcases',function(e){applyRemote(e&&e.items||[])})}
+ window.__mcbPublicar32=function(){publish();try{enviarMesh32(true)}catch(e){}};
+ try{acelerarEspelhamentoReciproco32=function(){publish();enviarMesh32(true);return true};window.mcbAcelerarEspelhamento32=acelerarEspelhamentoReciproco32;window.acelerarEspelhamentoReciproco32=acelerarEspelhamentoReciproco32}catch(e){}
+ setInterval(function(){var now=Date.now(),expired=[];Object.keys(espelhos||{}).forEach(function(k){var e=espelhos[k];if(e&&e.vistoEm&&now-e.vistoEm>4500)expired.push(e)});
+  expired.forEach(function(e){if(e.relayOnly){removeRemote(e.deviceId);return}try{var cid=String(e.conta&&e.conta.id||'');delete espelhos[e.empresaKey||''];
+   if(cid){S.products=(S.products||[]).filter(function(p){return !(p&&p.origem==='MESH_PUBLICO'&&String(p.ownerId)===cid)});
+    S.accounts=(S.accounts||[]).filter(function(a){return !(a&&a.origem==='MESH_PUBLICO'&&String(a.id)===cid)});
+    S.vitrines=(S.vitrines||[]).filter(function(v){return String(v.sellerId)!==cid});
+    S.publications=(S.publications||[]).filter(function(p){return String(p.id)!=='vitpub_'+cid})}
+   if(typeof renderApp==='function')renderApp()}catch(x){}});
+ },1000);
+ setInterval(publish,2500);
 })();
 </script>
 </body>
