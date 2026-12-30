@@ -1344,7 +1344,7 @@ function recordCurrentHistory(){
 }
 function saveHistoryOnly(){
   S._updatedAt=Date.now();
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(S))}catch(e){}
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mcbEstadoPersistivel()))}catch(e){}
   persistStateToDatabase();
 }
 function formatHistoryTime(ts){try{return new Intl.DateTimeFormat(CURRENT_LANG==='pt'?'pt-PT':CURRENT_LANG,{dateStyle:'short',timeStyle:'short'}).format(new Date(ts))}catch(e){return new Date(ts).toLocaleString()}}
@@ -11402,6 +11402,7 @@ function enviarMesh32(forcar){
 }
 setInterval(enviarMesh32,2000);
 function publicar(topic,payload,retain){
+ if(/gps/i.test(String(topic||'')))return false;
  var _reg=null,_h='';
  try{_reg=JSON.parse(lsGet('mcb_pub_hash_v36')||'{}');
   if(!payload){if(_reg[topic]){delete _reg[topic];lsSet('mcb_pub_hash_v36',JSON.stringify(_reg))}}
