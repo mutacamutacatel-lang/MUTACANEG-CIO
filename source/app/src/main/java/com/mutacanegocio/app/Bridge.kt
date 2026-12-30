@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.location.Location
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -18,9 +17,6 @@ import android.util.Base64
 import android.webkit.JavascriptInterface
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import org.json.JSONObject
@@ -31,7 +27,7 @@ import java.security.MessageDigest
 /**
  * Ponte nativa exposta ao index.html como AndroidQR (e tambem
  * MutacaSIM / MutacaNative / Android, o mesmo objecto).
- * So expoe o necessario a MUTACA-BIZ: GPS do dispositivo, SMS de
+ * So expoe o necessario a MUTACA-BIZ: SMS de
  * confirmacao, numeros do SIM, assinatura da app e transporte mesh.
  * Nenhum dado fora da MUTACA-BIZ e lido nem enviado.
  */
@@ -40,9 +36,6 @@ class Bridge(
     private val js: (String) -> Unit,
     private val mesh: MeshManager
 ) {
-    @Volatile var ultimaLocalizacao: Location? = null
-    @Volatile private var localizacaoPendente = false
-
     private fun temPermissao(p: String): Boolean =
         ContextCompat.checkSelfPermission(activity, p) == PackageManager.PERMISSION_GRANTED
 
@@ -134,80 +127,6 @@ class Bridge(
     }
     @JavascriptInterface fun sendSMS(numero: String, texto: String): Boolean = sendSms(numero, texto)
     @JavascriptInterface fun enviarSms(numero: String, texto: String): Boolean = sendSms(numero, texto)
-
-    // ---------- GPS real do dispositivo ----------
-    private fun ehSimulada(loc: Location): Boolean =
-        if (Build.VERSION.SDK_INT >= 31) loc.isMock
-        else @Suppress("DEPRECATION") loc.isFromMockProvider
-
-    private fun entregarLocalizacao(loc: Location?) {
-        if (loc == null) {
-            js("try{window.__mcbLocalizacaoNativa&&window.__mcbLocalizacaoNativa(null)}catch(e){}")
-            return
-        }
-        ultimaLocalizacao = loc
-        val o = JSONObject()
-            .put("lat", loc.latitude).put("lng", loc.longitude)
-            .put("acc", if (loc.hasAccuracy()) loc.accuracy.toDouble() else 999.0)
-            .put("ts", loc.time).put("mock", ehSimulada(loc))
-            .put("provider", loc.provider ?: "")
-        js("try{window.__mcbLocalizacaoNativa&&window.__mcbLocalizacaoNativa(" +
-            JSONObject.quote(o.toString()) + ")}catch(e){}")
-    }
-
-    /**
-     * Le a localizacao REAL do Android (FusedLocation) e devolve por
-     * window.__mcbLocalizacaoNativa(json), incluindo mock=true quando
-     * e GPS simulado. E isto que faz o mapa achar o dispositivo activo
-     * mesmo quando o WebView nao entrega geolocation.
-     */
-    @JavascriptInterface fun requestLocation(): Boolean {
-        if (!temPermissao(Manifest.permission.ACCESS_FINE_LOCATION) &&
-            !temPermissao(Manifest.permission.ACCESS_COARSE_LOCATION)) {
-            localizacaoPendente = true
-            activity.pedirPermissoes(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                MainActivity.COD_GPS
-            )
-            return true
-        }
-        return try {
-            val cliente = LocationServices.getFusedLocationProviderClient(activity)
-            @Suppress("MissingPermission")
-            cliente.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
-                .addOnSuccessListener { loc ->
-                    if (loc != null) entregarLocalizacao(loc)
-                    else {
-                        @Suppress("MissingPermission")
-                        cliente.lastLocation
-                            .addOnSuccessListener { ultima -> entregarLocalizacao(ultima) }
-                            .addOnFailureListener { entregarLocalizacao(null) }
-                    }
-                }
-                .addOnFailureListener { entregarLocalizacao(null) }
-            true
-        } catch (e: Throwable) { entregarLocalizacao(null); true }
-    }
-
-    @JavascriptInterface fun getCurrentLocation(): Boolean = requestLocation()
-
-    fun aoConcederLocalizacao() {
-        if (localizacaoPendente) { localizacaoPendente = false; requestLocation() }
-    }
-
-    @JavascriptInterface fun getLastKnownLocation(): String {
-        val loc = ultimaLocalizacao ?: return ""
-        return JSONObject()
-            .put("lat", loc.latitude).put("lng", loc.longitude)
-            .put("acc", if (loc.hasAccuracy()) loc.accuracy.toDouble() else 999.0)
-            .put("ts", loc.time).put("mock", ehSimulada(loc))
-            .put("provider", loc.provider ?: "").toString()
-    }
-
-    @JavascriptInterface fun isMockLocation(): Boolean =
-        ultimaLocalizacao?.let { ehSimulada(it) } ?: false
-    @JavascriptInterface fun isLocationMocked(): Boolean = isMockLocation()
-    @JavascriptInterface fun isMock(): Boolean = isMockLocation()
 
     // ---------- mapa / links externos ----------
     @JavascriptInterface fun openMap(lat: Double, lng: Double, rotulo: String): Boolean {
