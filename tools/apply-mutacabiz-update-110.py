@@ -157,20 +157,7 @@ if marker not in s:
    try{history.pushState({mcbInternalBack:1},'',location.href)}catch(x){}
   }
  },true);
- // Guardar alterações localmente e publicar a vitrine logo após o debounce curto.
- // O espelhamento só envia quando há ligação; a fila CRDT existente conserva eventos offline.
- function agendarPublicacao(){
-  clearTimeout(timerPublicar);
-  timerPublicar=setTimeout(function(){
-   try{if(navigator.onLine!==false&&window.__mcb23Publicar)window.__mcb23Publicar(false)}catch(e){}
-  },500);
- }
- ['saveState','saveStateNow'].forEach(function(nome){
-  var fn=window[nome];if(typeof fn!=='function'||fn.__mcbBackSync110)return;
-  var wrap=function(){var r=fn.apply(this,arguments);agendarPublicacao();return r};
-  wrap.__mcbBackSync110=true;window[nome]=wrap;
- });
- document.addEventListener('visibilitychange',function(){
+ // O motor CRDT existente já agenda eventos locais em 500ms; não retransmitir catálogo inteiro.\n document.addEventListener('visibilitychange',function(){
   if(document.hidden){
    try{if(typeof diffNow==='function')diffNow();if(typeof flushOutbox==='function')flushOutbox()}catch(e){}
   }else{
