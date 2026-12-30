@@ -199,7 +199,6 @@ class MainActivity : AppCompatActivity() {
             lista.add(Manifest.permission.BLUETOOTH_SCAN)
         }
         if (Build.VERSION.SDK_INT >= 33) lista.add(Manifest.permission.NEARBY_WIFI_DEVICES)
-        if (Build.VERSION.SDK_INT <= 32) lista.add(Manifest.permission.ACCESS_FINE_LOCATION)
         return lista.toTypedArray()
     }
 
