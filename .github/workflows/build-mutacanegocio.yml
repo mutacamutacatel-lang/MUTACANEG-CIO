@@ -51,6 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/output"
           cd extracted
           zip -qr "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_SOURCE.zip" .
           cd "$GITHUB_WORKSPACE"
