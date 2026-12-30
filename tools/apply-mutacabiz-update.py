@@ -20,6 +20,7 @@ put("app/src/main/res/values/strings.xml",p.read_text(encoding="utf-8").replace(
 p=root/"app/src/main/assets/index.html"; s=p.read_text(encoding="utf-8")
 s=s.replace("MUTACANEGÓCIO","MUTACABIZ").replace("MUTACANEGOCIO","MUTACABIZ").replace("MUTACA-BIZ","MUTACABIZ")
 s=s.replace("app:'MUTACABIZ'","app:'MUTACA-BIZ'")
+s=s.replace("msg.app!=='MUTACABIZ'","msg.app!=='MUTACA-BIZ'")
 s=s.replace("'MUTACABIZ|id|'","'MUTACA-BIZ|id|'").replace("'MUTACABIZ|tel|'","'MUTACA-BIZ|tel|'").replace("'MUTACABIZ|teste70|'","'MUTACA-BIZ|teste70|'")
 s=s.replace("'payload','mutaca','MUTACABIZ'","'payload','mutaca','MUTACANEGOCIO'")
 # Trial identity: telephone + date of birth; only the hash is published.
