@@ -28,11 +28,58 @@ window.mcbRede=function(){try{if(window.MCBRelay&&window.MCBRelay.isOnline())ret
 addEventListener('storage',function(e){if(!mcbRede())e.stopImmediatePropagation()},true);
 [window.BroadcastChannel&&[BroadcastChannel,'postMessage'],window.RTCDataChannel&&[RTCDataChannel,'send']].forEach(function(x){if(!x)return;var p=x[0].prototype,o=p[x[1]];p[x[1]]=function(){if(mcbRede())return o.apply(this,arguments)}});
 window.mcbEhFunc=function(){try{if(localStorage.getItem('mcb_aparelho_func')==='1')return true;if(typeof mgFuncionarioVinculado==='function'&&mgFuncionarioVinculado())return true;return /FUNCION/i.test(String(S.user.tipo||S.user.tipoUtilizador||S.user.papel||''))}catch(e){return false}};</script>
-<script>(function(){var W=window.WebSocket;if(!W)return;var L=window.__mcbBytes=[];
-function n(d){var t=d&&(d.byteLength||d.size||d.length)||0;if(t)L.push([Date.now(),t])}
-var s=W.prototype.send;W.prototype.send=function(d){n(d);return s.call(this,d)};
-var N=function(u,p){var w=p===undefined?new W(u):new W(u,p);w.addEventListener('message',function(e){n(e.data)});return w};
-N.prototype=W.prototype;N.CONNECTING=0;N.OPEN=1;N.CLOSING=2;N.CLOSED=3;window.WebSocket=N})();</script>
+<script>(function(){
+'use strict';
+var W=window.WebSocket;if(!W)return;
+var L=window.__mcbBytes=[];
+var LIMIT=100*1024*1024,KEY='mcb_global_net_budget_v1';
+function size(d){if(d==null)return 0;if(typeof d==='string')return new TextEncoder().encode(d).length;return d.byteLength||d.size||d.length||0}
+function budget(n){
+ try{
+  var day=new Date().toISOString().slice(0,10),b=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(!b||b.day!==day)b={day:day,bytes:0};
+  b.bytes+=Math.max(0,n|0);localStorage.setItem(KEY,JSON.stringify(b));
+  window.__mcbNetTraffic=b.bytes;
+  if(b.bytes>LIMIT){window.__mcbNetBlocked=true;return false}
+  return true;
+ }catch(e){return true}
+}
+function n(d){var t=size(d);if(t){L.push([Date.now(),t]);budget(t)}}
+var s=W.prototype.send;
+W.prototype.send=function(d){if(!budget(size(d))){try{this.close(4008,'limite diário de 100 MiB atingido')}catch(e){}return}n(d);return s.call(this,d)};
+var N=function(u,p){
+ if(window.__mcbNetBlocked)throw new Error('Limite diário de dados atingido');
+ var w=p===undefined?new W(u):new W(u,p);
+ w.addEventListener('message',function(e){var t=size(e.data);if(t){L.push([Date.now(),t]);if(!budget(t))try{w.close(4008,'limite diário de 100 MiB atingido')}catch(x){}}});
+ return w
+};
+N.prototype=W.prototype;N.CONNECTING=0;N.OPEN=1;N.CLOSING=2;N.CLOSED=3;window.WebSocket=N;
+if(window.fetch){
+ var F=window.fetch;
+ window.fetch=function(input,init){
+  if(window.__mcbNetBlocked)return Promise.reject(new Error('Limite diário de dados atingido'));
+  var body=init&&init.body;if(body&&!budget(size(body)))return Promise.reject(new Error('Limite diário de dados atingido'));
+  return F.apply(this,arguments).then(function(resp){
+   var len=0;try{len=Number(resp.headers.get('content-length'))||0}catch(e){}
+   if(len&&!budget(len))throw new Error('Limite diário de dados atingido');
+   return resp;
+  });
+ };
+}
+if(window.XMLHttpRequest){
+ var X=window.XMLHttpRequest,send=X.prototype.send;
+ X.prototype.send=function(body){
+  if(window.__mcbNetBlocked){try{this.abort()}catch(e){}return}
+  if(body&&!budget(size(body))){try{this.abort()}catch(e){}return}
+  var self=this;
+  try{this.addEventListener('load',function(){
+   var nbytes=0;try{nbytes=typeof self.response==='string'?size(self.response):(self.response&&self.response.byteLength)||size(self.responseText)}catch(e){}
+   if(nbytes)budget(nbytes);
+  },{once:true})}catch(e){}
+  return send.apply(this,arguments);
+ };
+}
+})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#ffffff">
@@ -27151,7 +27198,7 @@ setTimeout(function(){proteger();
 /* GPS foi removido: chamadas antigas ficam inertes e nunca recolhem coordenadas. */
 try{
  ['gpsCapturar','gpsCapturarWeb','gpsNativoLer','gpsPublicarUltima','mcbGpsResponder32','mcbGpsRealOnline','mcbGpsRealOffline'].forEach(function(k){try{window[k]=function(){return null}}catch(e){}});
- if(window.indexedDB)try{indexedDB.deleteDatabase('mcbImgs35')}catch(e){}
+ if(window.indexedDB)try{if(typeof dbImg32!=='undefined'&&dbImg32){dbImg32.close();dbImg32=null}indexedDB.deleteDatabase('mcbImgs35')}catch(e){}
  try{localStorage.removeItem('mcb_espelho_vitrine_v32')}catch(e){}
 }catch(e){}
 
@@ -27188,6 +27235,7 @@ try{
  },1000);
  setInterval(publish,2500);
 })();
+ try{var st=document.createElement('style');st.textContent='.mcbv-rgps,[data-action*="gps" i],.gps-button,.gps-btn,#gpsButton,#gps-button{display:none!important}';document.head.appendChild(st)}catch(e){}
 </script>
 </body>
 </html>
