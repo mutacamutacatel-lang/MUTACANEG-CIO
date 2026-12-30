@@ -1,0 +1,29 @@
+name: Validate MUTACABIZ Sync API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sync-api/**"
+      - ".github/workflows/sync-api.yml"
+  pull_request:
+    paths:
+      - "sync-api/**"
+      - ".github/workflows/sync-api.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sync-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sync-api/package-lock.json
+      - run: npm install --package-lock-only --ignore-scripts
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - run: npm run check
