@@ -24,6 +24,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Extrair projecto Android do ZIP
         shell: bash
         run: |
@@ -34,21 +39,20 @@ jobs:
           unzip -q "$ZIP" -d extracted
           echo "Conteúdo extraído:"
           find extracted -maxdepth 4 -type f | head -200
-          WRAPPER="$(find extracted -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "::error::O ZIP não contém gradlew. Não é possível compilar como projecto Gradle Android."
+          BUILD_FILE="$(find extracted -type f -name settings.gradle -o -name settings.gradle.kts | head -1)"
+          if [ -z "$BUILD_FILE" ]; then
+            echo "::error::O ZIP não contém settings.gradle/settings.gradle.kts."
             exit 1
           fi
-          PROJECT_DIR="$(dirname "$WRAPPER")"
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          chmod +x "$WRAPPER"
 
       - name: Compilar APK debug
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          gradle --no-daemon --stacktrace assembleDebug
 
       - name: Localizar e validar APK
         id: apk
