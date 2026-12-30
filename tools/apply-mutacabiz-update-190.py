@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MUTACABIZ 1.9.0: assinatura de mesh, LEDs reais, privacidade e diagnóstico GPS."""
+"""MUTACABIZ 1.9.0: assinatura de mesh, LEDs reais e privacidade sem GPS."""
 from pathlib import Path
 import re, sys
 
@@ -22,20 +22,9 @@ write(p, s)
 p = "app/src/main/java/com/mutacanegocio/app/Bridge.kt"
 s = read(p)
 s = s.replace('fun getContractVersion(): String = "1.8.0"', 'fun getContractVersion(): String = "1.9.0"')
-old = '''        if (loc == null) {
-            js("try{window.__mcbLocalizacaoNativa&&window.__mcbLocalizacaoNativa(null)}catch(e){}")
-            return
-        }'''
-new = '''        if (loc == null) {
-            // Diagnóstico explícito; o HTML mantém a última posição conhecida como fallback.
-            js("try{window.__mcbGpsDiagnostico&&window.__mcbGpsDiagnostico('GPS não conseguiu achar um dispositivo ativo. Verifique permissão, sinal, rede e hardware; será usada a última localização conhecida quando disponível.')}catch(e){}")
-            js("try{window.__mcbLocalizacaoNativa&&window.__mcbLocalizacaoNativa(null)}catch(e){}")
-            return
-        }'''
-if old in s:
-    s = s.replace(old, new, 1)
-elif 'GPS não conseguiu achar um dispositivo ativo' not in s:
-    raise SystemExit("Não foi possível localizar o retorno GPS nulo.")
+# GPS foi removido da arquitectura MUTACABIZ. Não reintroduzir callbacks,
+# permissões ou recolha de coordenadas durante a compilação.
+# O resto da actualização 1.9.0 (isolamento Mesh e segurança) permanece activo.
 write(p, s)
 
 # Mesh: só dispositivos com o mesmo certificado de assinatura conseguem descobrir-se
@@ -235,4 +224,4 @@ if marker not in s:
     s = s + js if pos < 0 else s[:pos] + js + s[pos:]
 write(p, s)
 
-print("MUTACABIZ 1.9.0: assinatura de APK no isolamento mesh, handshake, LEDs por estado real, diagnóstico GPS, aceleração WebView e backup automático desactivado.")
+print("MUTACABIZ 1.9.0: assinatura de APK no isolamento mesh, handshake, LEDs por estado real, aceleração WebView e backup automático desactivado.")
