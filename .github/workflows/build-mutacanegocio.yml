@@ -105,13 +105,13 @@ jobs:
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/MUTACABIZ_1.9.0_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACABIZ_1.8.0_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACABIZ_1.9.0_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACABIZ_1.9.0_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
           name: MUTACABIZ-1.9.0-debug-apk
-          path: output/MUTACABIZ_1.8.0_debug.apk
+          path: output/MUTACABIZ_1.9.0_debug.apk
           if-no-files-found: error
           retention-days: 30
