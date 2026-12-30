@@ -1,6 +1,20 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>
+/* MUTACABIZ: GPS desactivado. A localização comercial continua a ser o endereço
+   introduzido no cadastro; nenhuma coordenada do dispositivo é recolhida. */
+(function(){
+  try {
+    if (navigator && 'geolocation' in navigator) {
+      Object.defineProperty(navigator,'geolocation',{configurable:false,get:function(){return null}});
+    }
+  } catch(e) {}
+  window.MCB_GPS_DESACTIVADO=true;
+})();
+</script>
+<script src="mcb-relay.js"></script>
+
 <script>/* VOLTAR nativo: regista primeiro, uma página por toque */
 addEventListener('popstate',function(e){if(window.mcbvVoltarInterno&&window.mcbvVoltarInterno()){e.stopImmediatePropagation();history.pushState({mcbModal:1},'');return}var n=0;try{n=modalStack.length}catch(x){}
  if(!n||!window.mcbBackHandled)return;e.stopImmediatePropagation();
