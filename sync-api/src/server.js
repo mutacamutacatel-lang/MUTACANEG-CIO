@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import pg from "pg";
-import { MAX_BATCH, MAX_BODY_BYTES, validateOperation, verifySignature } from "./protocol.js";
+import crypto from "node:crypto";
+import { MAX_BATCH, MAX_BODY_BYTES, validateOperation } from "./protocol.js";
 
 const { Pool } = pg;
 const app = Fastify({ logger: true, bodyLimit: MAX_BODY_BYTES });
@@ -14,12 +15,18 @@ const pool = new Pool({
 
 async function schema() {
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS mcb_sync_heads (
+    CREATE TABLE IF NOT EXISTS mcb_sync_companies (
       company_id text PRIMARY KEY,
+      key_salt text NOT NULL,
+      key_hash text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS mcb_sync_heads (
+      company_id text PRIMARY KEY REFERENCES mcb_sync_companies(company_id) ON DELETE CASCADE,
       seq bigint NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS mcb_sync_ops (
-      company_id text NOT NULL,
+      company_id text NOT NULL REFERENCES mcb_sync_companies(company_id) ON DELETE CASCADE,
       seq bigint NOT NULL,
       op_id text NOT NULL,
       device_id text NOT NULL,
@@ -34,28 +41,35 @@ async function schema() {
       PRIMARY KEY (company_id, seq),
       UNIQUE (company_id, op_id)
     );
-    CREATE INDEX IF NOT EXISTS mcb_sync_ops_pull_idx
-      ON mcb_sync_ops(company_id, seq);
-    CREATE INDEX IF NOT EXISTS mcb_sync_ops_entity_idx
-      ON mcb_sync_ops(company_id, entity, entity_id, field, seq DESC);
+    CREATE INDEX IF NOT EXISTS mcb_sync_ops_pull_idx ON mcb_sync_ops(company_id, seq);
+    CREATE INDEX IF NOT EXISTS mcb_sync_ops_entity_idx ON mcb_sync_ops(company_id, entity, entity_id, field, seq DESC);
   `);
 }
 
-function auth(req, bodyText = "") {
+function hashKey(key, salt) {
+  return crypto.scryptSync(key, salt, 64).toString("hex");
+}
+function safeEqualHex(a, b) {
+  try {
+    const aa = Buffer.from(a, "hex"), bb = Buffer.from(b, "hex");
+    return aa.length === bb.length && aa.length > 0 && crypto.timingSafeEqual(aa, bb);
+  } catch { return false; }
+}
+async function auth(req) {
   const companyId = String(req.headers["x-mcb-company"] || "");
   const deviceId = String(req.headers["x-mcb-device"] || "");
-  const timestamp = String(req.headers["x-mcb-time"] || "");
-  const signature = String(req.headers["x-mcb-signature"] || "");
-  if (!companyId || companyId.length > 180 || !deviceId || deviceId.length > 180) return null;
-  const key = process.env.MCB_SYNC_MASTER_KEY;
-  if (!key) throw new Error("MCB_SYNC_MASTER_KEY não configurada no servidor");
-  const valid = verifySignature({ method: req.method, path: req.url, timestamp, body: bodyText, key: deriveCompanyKey(key, companyId), signature });
-  return valid ? { companyId, deviceId } : null;
+  const key = String(req.headers["x-mcb-key"] || "");
+  if (!companyId || companyId.length > 180 || !deviceId || deviceId.length > 180 || key.length < 32 || key.length > 512) return null;
+  const result = await pool.query("SELECT key_salt,key_hash FROM mcb_sync_companies WHERE company_id=$1", [companyId]);
+  if (!result.rowCount) return null;
+  const actual = hashKey(key, result.rows[0].key_salt);
+  return safeEqualHex(actual, result.rows[0].key_hash) ? { companyId, deviceId } : null;
 }
-
-import crypto from "node:crypto";
-function deriveCompanyKey(master, companyId) {
-  return crypto.createHmac("sha256", master).update("MUTACABIZ|"+companyId).digest("hex");
+function enrollmentAllowed(req) {
+  const expected = process.env.MCB_SYNC_ENROLLMENT_KEY || "";
+  const supplied = String(req.headers["x-mcb-enrollment"] || "");
+  if (expected.length < 32 || supplied.length !== expected.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(supplied));
 }
 
 app.get("/health", async () => {
@@ -63,21 +77,39 @@ app.get("/health", async () => {
   return { ok: true, service: "MUTACABIZ-SYNC", database: "connected", protocol: 1 };
 });
 
+/* One-time enrollment: only the administrator device can register the company's
+   existing meshKey. The enrollment secret is server-only and must not be shipped
+   in the APK. */
+app.post("/v1/company/enroll", async (req, reply) => {
+  if (!enrollmentAllowed(req)) return reply.code(401).send({ error: "código de activação inválido" });
+  const { companyId, deviceId, companyKey, role } = req.body || {};
+  if (role !== "ADMIN" || !companyId || !deviceId || typeof companyKey !== "string" || companyKey.length < 32 || companyKey.length > 512) {
+    return reply.code(400).send({ error: "enrollment requer dispositivo ADMIN e chave válida da empresa" });
+  }
+  const salt = crypto.randomBytes(16).toString("hex");
+  const keyHash = hashKey(companyKey, salt);
+  try {
+    await pool.query("INSERT INTO mcb_sync_companies(company_id,key_salt,key_hash) VALUES($1,$2,$3)", [String(companyId), salt, keyHash]);
+    await pool.query("INSERT INTO mcb_sync_heads(company_id,seq) VALUES($1,0)", [String(companyId)]);
+    return reply.code(201).send({ ok: true, enrolled: true });
+  } catch (e) {
+    if (e.code === "23505") return reply.code(409).send({ error: "empresa já registada; não substituir a chave automaticamente" });
+    throw e;
+  }
+});
+
 app.post("/v1/sync/push", async (req, reply) => {
-  const bodyText = req.body === undefined ? "" : JSON.stringify(req.body);
-  const who = auth(req, bodyText);
-  if (!who) return reply.code(401).send({ error: "assinatura inválida" });
+  const who = await auth(req);
+  if (!who) return reply.code(401).send({ error: "empresa/dispositivo não autenticado" });
   const ops = req.body?.operations;
   if (!Array.isArray(ops) || ops.length < 1 || ops.length > MAX_BATCH) return reply.code(400).send({ error: "lote deve conter 1 a 50 operações" });
   for (const op of ops) {
     const error = validateOperation(op, who.companyId, who.deviceId);
     if (error) return reply.code(400).send({ error, opId: op?.opId || null });
   }
-
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("INSERT INTO mcb_sync_heads(company_id,seq) VALUES($1,0) ON CONFLICT(company_id) DO NOTHING", [who.companyId]);
     await client.query("SELECT seq FROM mcb_sync_heads WHERE company_id=$1 FOR UPDATE", [who.companyId]);
     const accepted = [], duplicates = [];
     for (const op of ops) {
@@ -89,8 +121,7 @@ app.post("/v1/sync/push", async (req, reply) => {
         (company_id,seq,op_id,device_id,entity,entity_id,field,version_counter,version_device,value,deleted)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11)`,
         [who.companyId, seq, String(op.opId), who.deviceId, String(op.entity), String(op.entityId),
-         String(op.field), Number(op.version.counter), who.deviceId, JSON.stringify(op.value),
-         op.deleted === true]);
+         String(op.field), Number(op.version.counter), who.deviceId, JSON.stringify(op.value), op.deleted === true]);
       accepted.push({ opId: String(op.opId), seq });
     }
     const h = await client.query("SELECT seq FROM mcb_sync_heads WHERE company_id=$1", [who.companyId]);
@@ -104,8 +135,8 @@ app.post("/v1/sync/push", async (req, reply) => {
 });
 
 app.get("/v1/sync/pull", async (req, reply) => {
-  const who = auth(req, "");
-  if (!who) return reply.code(401).send({ error: "assinatura inválida" });
+  const who = await auth(req);
+  if (!who) return reply.code(401).send({ error: "empresa/dispositivo não autenticado" });
   const since = Math.max(0, Number(req.query.since || 0));
   if (!Number.isSafeInteger(since)) return reply.code(400).send({ error: "cursor inválido" });
   const limit = Math.min(500, Math.max(1, Number(req.query.limit || 200)));
