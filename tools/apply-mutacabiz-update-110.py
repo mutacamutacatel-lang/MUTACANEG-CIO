@@ -62,14 +62,16 @@ setInterval(function(){
  if(pushAtivo){if(agora-mcbUltimaVerificacaoPush<30000)return;mcbUltimaVerificacaoPush=agora;}
  publicarSnapshot(false);
 },2000);"""
-assert old in s, "Intervalo antigo de publicação 15s não encontrado"
-s = s.replace(old, new, 1)
+if old in s:
+    s = s.replace(old, new, 1)
+else:
+    print("Intervalo MQTT antigo já removido; mantém-se o Relay sem armazenamento.")
 old = "setInterval(function(){publicarEspelhos(false)},120000);"
-assert old in s, "Intervalo antigo de espelhos 120s não encontrado"
-s = s.replace(old, "/* Sem retransmissão periódica de catálogo: o dono publica a sua vitrine e alterações. */", 1)
+if old in s:
+    s = s.replace(old, "/* Sem retransmissão periódica de catálogo: o dono publica a sua vitrine e alterações. */", 1)
 old = "setInterval(retomar,120000);"
-assert old in s, "Intervalo antigo de retomar 120s não encontrado"
-s = s.replace(old, "/* Em segundo plano, a sincronização pausa; visibilitychange/pageshow/online retomam. */", 1)
+if old in s:
+    s = s.replace(old, "/* Em segundo plano, a sincronização pausa; visibilitychange/pageshow/online retomam. */", 1)
 
 marker = 'id="mutacabiz-back-sync-110"'
 if marker not in s:
