@@ -38,7 +38,7 @@ new = '''        onBackPressedDispatcher.addCallback(this, object : OnBackPresse
                     "(function(){try{return window.__appBack?String(window.__appBack()):'false'}catch(e){return 'false'}})()"
                 ) { resultado ->
                     if (isFinishing || isDestroyed) return@evaluateJavascript
-                    if (resultado == "true" || resultado == "\\\\"true\\\\"") return@evaluateJavascript
+                    if (resultado.trim('"') == "true") return@evaluateJavascript
                     if (web.canGoBack()) web.goBack()
                     else moveTaskToBack(true)
                 }
