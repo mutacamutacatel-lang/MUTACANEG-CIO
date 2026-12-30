@@ -46,7 +46,7 @@ function budget(n){
 }
 function n(d){var t=size(d);if(t){L.push([Date.now(),t]);budget(t)}}
 var s=W.prototype.send;
-W.prototype.send=function(d){if(!budget(size(d))){try{this.close(4008,'limite diário de 100 MiB atingido')}catch(e){}return}n(d);return s.call(this,d)};
+W.prototype.send=function(d){if(!budget(size(d))){try{this.close(4008,'limite diário de 100 MiB atingido')}catch(e){}return}L.push([Date.now(),size(d)]);return s.call(this,d)};
 var N=function(u,p){
  if(window.__mcbNetBlocked)throw new Error('Limite diário de dados atingido');
  var w=p===undefined?new W(u):new W(u,p);
