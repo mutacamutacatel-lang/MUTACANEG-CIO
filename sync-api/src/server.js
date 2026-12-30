@@ -5,8 +5,8 @@ const app = Fastify({ logger: true, bodyLimit: 16 * 1024 });
 await app.register(websocket);
 
 const PORT = Number(process.env.PORT || 8080);
-const WINDOW_MS = 60 * 60 * 1000;
-const DEVICE_BUDGET = 512_000;
+const WINDOW_MS = 24 * 60 * 60 * 1000;
+const DEVICE_BUDGET = 100 * 1024 * 1024;
 const MAX_FRAME = 16 * 1024;
 const HEARTBEAT_MS = 2_000;
 const DEAD_AFTER_MS = 4_500;
@@ -31,7 +31,7 @@ function send(ws, payload) {
   const wire = JSON.stringify(payload);
   const peer = sockets.get(ws);
   if (!peer || !charge(peer, Buffer.byteLength(wire))) {
-    try { ws.close(4008, "limite de dados por hora atingido"); } catch {}
+    try { ws.close(4008, "limite diário de dados atingido"); } catch {}
     return false;
   }
   ws.send(wire);
@@ -53,7 +53,7 @@ function cleanFrame(frame) {
 
 app.get("/health", async () => ({
   ok: true, service: "MUTACABIZ-RELAY", mode: "stateless-relay",
-  persistentStorage: false, deviceBudgetBytesPerHour: DEVICE_BUDGET
+  persistentStorage: false, deviceBudgetBytesPerDay: DEVICE_BUDGET
 }));
 
 app.get("/v1/relay", { websocket: true }, (socket) => {
@@ -78,7 +78,7 @@ app.get("/v1/relay", { websocket: true }, (socket) => {
       if (!rooms.has(peer.room)) rooms.set(peer.room, new Set());
       rooms.get(peer.room).add(socket);
       send(socket, { type: "hello:ok", heartbeatMs: HEARTBEAT_MS,
-        budgetBytesPerHour: DEVICE_BUDGET, storage: "none" });
+        budgetBytesPerDay: DEVICE_BUDGET, storage: "none" });
       broadcast(peer.room, socket, { type: "presence:online", device: peer.device });
       broadcast(peer.room, socket, { type: "presence:request", from: peer.device });
       return;
