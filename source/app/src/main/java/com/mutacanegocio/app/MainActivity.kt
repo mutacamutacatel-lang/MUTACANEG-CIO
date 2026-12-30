@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
-import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -26,7 +25,7 @@ import org.json.JSONObject
 /**
  * Casca nativa do MUTACANEGOCIO 1.7.9.
  * Carrega o index.html dos assets SEM o alterar e expoe a ponte
- * AndroidQR (GPS real, SMS, SIM, assinatura, mesh, QR, ficheiros).
+ * AndroidQR (SMS, SIM, assinatura, mesh, QR, ficheiros).
  */
 class MainActivity : AppCompatActivity() {
 
@@ -111,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         s.setSupportMultipleWindows(false)
         s.mediaPlaybackRequiresUserGesture = false
         s.cacheMode = WebSettings.LOAD_DEFAULT
-        s.setGeolocationEnabled(true) // sem isto o GPS da pagina nunca responde
+        s.setGeolocationEnabled(false) // MUTACABIZ nao recolhe nem solicita GPS
         s.loadsImagesAutomatically = true
         s.builtInZoomControls = false
         s.displayZoomControls = false
@@ -143,20 +142,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         web.webChromeClient = object : WebChromeClient() {
-            override fun onGeolocationPermissionsShowPrompt(
-                origin: String?, callback: GeolocationPermissions.Callback?
-            ) {
-                // Concede a origem e garante a permissao do Android.
-                if (ContextCompat.checkSelfPermission(this@MainActivity,
-                        Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                    pedirPermissoes(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION), COD_GPS
-                    )
-                }
-                callback?.invoke(origin, true, false)
-            }
-
             override fun onPermissionRequest(request: PermissionRequest?) {
                 try { request?.grant(request.resources) } catch (e: Throwable) {}
             }
@@ -266,9 +251,6 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val concedido = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
-        if (requestCode == COD_GPS && concedido && ::bridge.isInitialized) {
-            bridge.aoConcederLocalizacao()
-        }
         if (requestCode == COD_CAMERA && concedido) iniciarScan()
     }
 
@@ -323,7 +305,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val COD_GPS = 101
         const val COD_SMS = 102
         const val COD_SIM = 103
         const val COD_MESH = 104
