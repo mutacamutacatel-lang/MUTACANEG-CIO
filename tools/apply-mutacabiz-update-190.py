@@ -14,8 +14,8 @@ def write(rel, value):
 # Versão
 p = "app/build.gradle"
 s = read(p)
-s, n1 = re.subn(r'versionCode\\s+\\d+', 'versionCode 10900', s, count=1)
-s, n2 = re.subn(r'versionName\\s+"[^"]+"', 'versionName "1.9.0"', s, count=1)
+s, n1 = re.subn(r'versionCode\s+\d+', 'versionCode 10900', s, count=1)
+s, n2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.9.0"', s, count=1)
 assert n1 == 1 and n2 == 1, "Versão Gradle não encontrada"
 write(p, s)
 
@@ -43,13 +43,13 @@ write(p, s)
 p = "app/src/main/java/com/mutacanegocio/app/MeshManager.kt"
 s = read(p)
 if 'import android.net.wifi.WifiManager' not in s:
-    s = s.replace('import android.os.Handler', 'import android.net.wifi.WifiManager\\nimport android.os.Handler')
+    s = s.replace('import android.os.Handler', 'import android.net.wifi.WifiManager\nimport android.os.Handler')
 if 'private val autenticados' not in s:
     s = s.replace('private val pares = mutableSetOf<String>()',
-                  'private val pares = mutableSetOf<String>()\\n    private val autenticados = mutableSetOf<String>()')
+                  'private val pares = mutableSetOf<String>()\n    private val autenticados = mutableSetOf<String>()')
 if 'private var receptorWifi' not in s:
     s = s.replace('private var receptorBt: BroadcastReceiver? = null',
-                  'private var receptorBt: BroadcastReceiver? = null\\n    private var receptorWifi: BroadcastReceiver? = null')
+                  'private var receptorBt: BroadcastReceiver? = null\n    private var receptorWifi: BroadcastReceiver? = null')
 if 'private fun assinaturaAplicacao()' not in s:
     anchor = '''    private fun sha256(s: String): String =
         MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
@@ -163,9 +163,9 @@ if 'receptorWifi = object' not in s:
     s = s.replace(old, new, 1)
 # Limpa autorização do endpoint quando desconecta ou pára.
 s = s.replace('synchronized(pares) { pares.remove(endpointId) }',
-              'synchronized(pares) { pares.remove(endpointId) }\\n            synchronized(autenticados) { autenticados.remove(endpointId) }')
-s = s.replace('synchronized(pares) { pares.clear() }\\n        MeshService.parar(ctx)',
-              'synchronized(pares) { pares.clear() }\\n        synchronized(autenticados) { autenticados.clear() }\\n        MeshService.parar(ctx)')
+              'synchronized(pares) { pares.remove(endpointId) }\n            synchronized(autenticados) { autenticados.remove(endpointId) }')
+s = s.replace('synchronized(pares) { pares.clear() }\n        MeshService.parar(ctx)',
+              'synchronized(pares) { pares.clear() }\n        synchronized(autenticados) { autenticados.clear() }\n        MeshService.parar(ctx)')
 if 'private const val HELLO_PREFIX' not in s:
     s = s.replace('companion object { private const val ACK_PREFIX = "\\u0001ACK:" }',
                   'companion object { private const val ACK_PREFIX = "\\u0001ACK:"; private const val HELLO_PREFIX = "\\u0001MUTACABIZ_CERT:" }')
@@ -180,13 +180,13 @@ write(p, s)
 # WebView: aceleração gráfica e conteúdo misto bloqueado; mantém HTML/assets e cache normal.
 p = "app/src/main/java/com/mutacanegocio/app/MainActivity.kt"
 s = read(p)
-if 'import android.view.View\\n' not in s:
-    s = s.replace('import android.view.ViewGroup', 'import android.view.View\\nimport android.view.ViewGroup')
+if 'import android.view.View\n' not in s:
+    s = s.replace('import android.view.ViewGroup', 'import android.view.View\nimport android.view.ViewGroup')
 if 'web.setLayerType(View.LAYER_TYPE_HARDWARE, null)' not in s:
-    s = s.replace('setContentView(web)', 'setContentView(web)\\n        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)', 1)
+    s = s.replace('setContentView(web)', 'setContentView(web)\n        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)', 1)
 if 's.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW' not in s:
     s = s.replace('s.cacheMode = WebSettings.LOAD_DEFAULT',
-                  's.cacheMode = WebSettings.LOAD_DEFAULT\\n        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW', 1)
+                  's.cacheMode = WebSettings.LOAD_DEFAULT\n        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW', 1)
 write(p, s)
 
 # Actualização visual: LEDs seguem eventos nativos; sem timers que continuem a piscar offline.
