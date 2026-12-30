@@ -87,22 +87,6 @@ jobs:
           python3 tools/apply-mutacabiz-update-190.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
-      - name: Preparar código-fonte actualizado para análise
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cd "$PROJECT_DIR"
-          zip -qr "$GITHUB_WORKSPACE/output/MUTACABIZ_1.9.0_SOURCE.zip" .
-
-      - name: Publicar código-fonte actualizado
-        uses: actions/upload-artifact@v4
-        with:
-          name: MUTACABIZ-1.9.0-source
-          path: output/MUTACABIZ_1.8.0_SOURCE.zip
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Compilar APK debug
         shell: bash
         run: |
