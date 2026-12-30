@@ -1,0 +1,23 @@
+databases:
+  - name: mutacabiz-sync-db
+    databaseName: mutacabiz_sync_db
+    user: mutacabiz_sync_db_user
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: mutacabiz-sync-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: sync-api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mutacabiz-sync-db
+          property: connectionString
+      - key: MCB_SYNC_ENROLLMENT_KEY
+        generateValue: true
