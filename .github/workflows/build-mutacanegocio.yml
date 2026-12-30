@@ -78,3 +78,5 @@ jobs:
           retention-days: 30
 
 # Build solicitado para o APK 1.7.9.
+
+# Execução de compilação corrigida.
