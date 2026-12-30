@@ -47,6 +47,14 @@ class Bridge(
 
     @JavascriptInterface fun getBuildNumber(): String = Build.DISPLAY ?: ""
 
+    // Compatibilidade com o contrato antigo do HTML: GPS permanentemente desactivado.
+    @JavascriptInterface fun requestLocation(): Boolean = false
+    @JavascriptInterface fun getCurrentLocation(): Boolean = false
+    @JavascriptInterface fun getLastKnownLocation(): String = ""
+    @JavascriptInterface fun isMockLocation(): Boolean = false
+    @JavascriptInterface fun isLocationMocked(): Boolean = false
+    @JavascriptInterface fun isMock(): Boolean = false
+
     /** SHA-256 do certificado de assinatura: so o APK original o tem. */
     @JavascriptInterface fun getAppSignature(): String {
         return try {
