@@ -1,20 +1,19 @@
 # MUTACABIZ Sync API
 
-API independente para operações incrementais por empresa/dispositivo.
+API independente para operações incrementais por empresa/dispositivo, com PostgreSQL persistente.
 
 ## Endpoints
 - `GET /health`
+- `POST /v1/company/enroll` — registo inicial, exclusivamente no dispositivo ADMIN, protegido por código de activação configurado apenas no Railway.
 - `POST /v1/sync/push` — lotes de até 50 operações; idempotência por `(company_id, op_id)`.
-- `GET /v1/sync/pull?since=<seq>&limit=200` — devolve operações posteriores ao cursor, sem eco para o dispositivo de origem.
+- `GET /v1/sync/pull?since=<seq>&limit=200` — operações posteriores ao cursor, sem eco para o dispositivo de origem.
 
-## Segurança
-Todos os endpoints de sincronização exigem HMAC-SHA256. A chave efectiva da empresa é derivada no servidor:
-`HMAC-SHA256(MCB_SYNC_MASTER_KEY, "MUTACABIZ|<companyId>")`.
-A assinatura cobre método, caminho completo, timestamp e corpo JSON (em GET, corpo vazio). Tolerância temporal: 5 minutos. O segredo mestre nunca deve ser incluído no APK nem no repositório.
+## Autenticação e activação
+O segredo de activação `MCB_SYNC_ENROLLMENT_KEY` é apenas variável secreta do Railway; nunca deve ser incluído no APK ou repositório. O administrador regista a empresa uma única vez enviando companyId, deviceId, a chave mesh existente da empresa e role=ADMIN por HTTPS. O servidor guarda apenas hash scrypt com salt aleatório. Os pedidos seguintes enviam a chave mesh existente em `X-MCB-Key` sobre HTTPS e são validados contra o hash guardado. Não existe substituição automática da chave de uma empresa já registada.
 
 ## Variáveis Railway
 - `DATABASE_URL` — referência privada ao PostgreSQL.
-- `MCB_SYNC_MASTER_KEY` — segredo aleatório longo, definido como variável secreta no Railway.
+- `MCB_SYNC_ENROLLMENT_KEY` — código de activação aleatório longo, definido como variável secreta no Railway.
 - `PORT` — atribuído pelo Railway.
 - `PGSSL` — opcional; `disable` apenas para desenvolvimento local.
 
