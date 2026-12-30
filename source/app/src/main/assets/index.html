@@ -11383,20 +11383,21 @@ function aplicarMsg32(m){
  if(novo&&typeof saveState==='function')saveState();
 }
 var ultimaPresencaMesh32=0,ultimoSnapshotMesh32=0;
+var relayMsgSent32={};
 function enviarMesh32(forcar){
  try{
-  if(!temMesh32())return;
+  var temMesh=temMesh32(),temRelay=!!(window.MCBRelay&&MCBRelay.isOnline());if(!temMesh&&!temRelay)return;
   var snap=snapshotProprio();
   if(snap){
    var h=String(hashTxt(JSON.stringify(snap.produtos.map(function(p){return [p.id,p.nome,p.preco,p.quantidade]}))));
-   if(forcar||h!==hashSnapMesh32||Date.now()-ultimoSnapshotMesh32>15000){hashSnapMesh32=h;ultimoSnapshotMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({app:'MUTACA-BIZ',v:32,ts:Date.now(),parte:0,partes:1,empresaKey:snap.empresaKey,adminId:snap.adminId||adminId32(),
+   if(temMesh&&(forcar||h!==hashSnapMesh32||Date.now()-ultimoSnapshotMesh32>15000)){hashSnapMesh32=h;ultimoSnapshotMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({app:'MUTACA-BIZ',v:32,ts:Date.now(),parte:0,partes:1,empresaKey:snap.empresaKey,adminId:snap.adminId||adminId32(),
     contaId:snap.conta.id,conta:snap.conta,produtos:snap.produtos,deviceId:deviceId,papel:snap.papel||'',score:+snap.score||0}))}
-   if(Date.now()-ultimaPresencaMesh32>1800){ultimaPresencaMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({tipo:'vitrine-presence',deviceId:deviceId,empresaKey:snap.empresaKey,contaId:snap.conta.id,ts:Date.now()}))}
+   if(temMesh&&Date.now()-ultimaPresencaMesh32>1800){ultimaPresencaMesh32=Date.now();window.mcbMeshPublico(JSON.stringify({tipo:'vitrine-presence',deviceId:deviceId,empresaKey:snap.empresaKey,contaId:snap.conta.id,ts:Date.now()}))}
   }
   var conta=contaVinculada32();if(!conta)return;
   var l=(S.mensagens||[]).filter(function(x){return x&&String(x.fromId)===String(conta.id)}).slice(-30);
   var hm=String(hashTxt(JSON.stringify(l)));
-  if(l.length&&hm!==hashMsgMesh32){hashMsgMesh32=hm;window.mcbMeshPublico(JSON.stringify({tipo:'msg',deviceId:deviceId,lista:l}))}
+  if(l.length&&hm!==hashMsgMesh32){hashMsgMesh32=hm;if(temMesh)window.mcbMeshPublico(JSON.stringify({tipo:'msg',deviceId:deviceId,lista:l}));if(temRelay)l.forEach(function(x){if(x&&x.id&&!relayMsgSent32[x.id]&&MCBRelay.sendMessage(x))relayMsgSent32[x.id]=1})}
  }catch(e){}
 }
 setInterval(enviarMesh32,2000);
@@ -11712,7 +11713,7 @@ function publicarEspelhos(forcar){
  });
 }
 /* ===== likes, comentários, partilhas e pedidos de amizade entre dispositivos ===== */
-var sociais32={},hashSocial32=String(lsGet('mcb_social_hash_v36')||'');
+var sociais32={},hashSocial32=String(lsGet('mcb_social_hash_v36')||''),hashSocialRelay32='';
 function contaRemota32(c){
  if(!c||!c.id||typeof S==='undefined'||!S||!Array.isArray(S.accounts))return;
  var a=S.accounts.find(function(x){return String(x.id)===String(c.id)});
@@ -11740,7 +11741,7 @@ function avisarDono32(p,tipo,de,ref,texto){
 }
 function publicarSocial32(forcar){
  try{
-  var conta=contaVinculada32();if(!conta||(!temMesh32()&&!conns.some(function(c){return c.ligado})))return;
+  var conta=contaVinculada32();if(!conta||(!temMesh32()&&!conns.some(function(c){return c.ligado})&&!(window.MCBRelay&&MCBRelay.isOnline())))return;
   var uid=String(conta.id),k='mcb_soc_likes_'+uid,likes=JSON.parse(lsGet(k)||'{}'),com=[],sh={},vw={};
   function meu(x){return x&&String(x.autorId||x.userId)===uid}
   function semFoto(x){var o=Object.assign({},x);delete o.foto;delete o.respostas;return o}
@@ -27222,8 +27223,17 @@ try{
  function applyRemote(items){var active={};(items||[]).forEach(function(v){if(!v||!v.showcase||!v.showcase.conta)return;
   var s=Object.assign({},v.showcase,{relayOnly:true});active[String(v.device)]=true;try{aplicarSnapshot32(s,v.seenAt||Date.now())}catch(e){}});
   Object.keys(espelhos||{}).forEach(function(k){var e=espelhos[k];if(e&&e.relayOnly&&!active[String(e.deviceId)])removeRemote(e.deviceId)})}
- if(window.MCBRelay){MCBRelay.on('online',publish);MCBRelay.on('presence-request',publish);MCBRelay.on('showcases',function(e){applyRemote(e&&e.items||[])})}
- window.__mcbPublicar32=function(){publish();try{enviarMesh32(true)}catch(e){}};
+ if(window.MCBRelay){
+  MCBRelay.on('online',function(){publish();try{publicarSocial32(true);enviarMesh32(true)}catch(e){}});
+  MCBRelay.on('presence-request',publish);
+  MCBRelay.on('showcases',function(e){applyRemote(e&&e.items||[])});
+  MCBRelay.on('message:deliver',function(f){try{aplicarMsg32({lista:Array.isArray(f.data)?f.data:[f.data]})}catch(e){}});
+  MCBRelay.on('comment:deliver',function(f){try{if(f.data){sociais32[String(f.from)]=f.data;aplicarSocial32()}}catch(e){}});
+  MCBRelay.on('like:deliver',function(f){try{if(f.data){sociais32[String(f.from)]=f.data;aplicarSocial32()}}catch(e){}});
+  MCBRelay.on('sms:deliver',function(f){try{window.dispatchEvent(new CustomEvent('mcb:sms:local',{detail:f}))}catch(e){}});
+ }
+ window.__mcbPublicar32=function(){publish();try{publicarSocial32(true);enviarMesh32(true)}catch(e){}};
+ window.mcbRelayEnviarSMS=function(d){return window.MCBRelay?MCBRelay.sendSms(d):false};
  try{acelerarEspelhamentoReciproco32=function(){publish();enviarMesh32(true);return true};window.mcbAcelerarEspelhamento32=acelerarEspelhamentoReciproco32;window.acelerarEspelhamentoReciproco32=acelerarEspelhamentoReciproco32}catch(e){}
  setInterval(function(){var now=Date.now(),expired=[];Object.keys(espelhos||{}).forEach(function(k){var e=espelhos[k];if(e&&e.vistoEm&&now-e.vistoEm>4500)expired.push(e)});
   expired.forEach(function(e){if(e.relayOnly){removeRemote(e.deviceId);return}try{var cid=String(e.conta&&e.conta.id||'');delete espelhos[e.empresaKey||''];
