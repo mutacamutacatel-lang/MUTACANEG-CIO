@@ -47,6 +47,15 @@ jobs:
           PROJECT_DIR="$(dirname "$BUILD_FILE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Aplicar correcções GPS e Google Maps
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply-mcb-device-fixes.py "$PROJECT_DIR"
+          if [ -f "$PROJECT_DIR/tools/check_contract.py" ]; then
+            python3 "$PROJECT_DIR/tools/check_contract.py"
+          fi
+
       - name: Preparar cópia do código-fonte extraído para análise
         shell: bash
         run: |
