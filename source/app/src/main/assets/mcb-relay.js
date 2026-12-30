@@ -58,6 +58,56 @@
     if (/data:image\//i.test(raw)) return false;
     return true;
   }
+  var dbPromise = null;
+  function localDb() {
+    if (!w.indexedDB) return Promise.reject(new Error('IndexedDB indisponível'));
+    if (!dbPromise) dbPromise = new Promise(function (resolve, reject) {
+      var req = indexedDB.open('MUTACABIZ_LOCAL_INTERACTIONS', 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('interactions')) db.createObjectStore('interactions', { keyPath: 'id' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Falha IndexedDB')); };
+    });
+    return dbPromise;
+  }
+  function saveLocal(type, data, from, direction) {
+    var record = {
+      id: (w.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2)),
+      type: type, data: data, from: String(from || ''), direction: direction || 'received',
+      createdAt: Date.now()
+    };
+    return localDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('interactions', 'readwrite');
+        tx.objectStore('interactions').put(record);
+        tx.oncomplete = function () { resolve(record); };
+        tx.onerror = function () { reject(tx.error || new Error('Falha ao guardar interação')); };
+      });
+    }).catch(function () {
+      /* Fallback limitado; vitrines nunca passam por esta função. */
+      try {
+        var key = 'mcb_relay_interactions_v1', list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.push(record); if (list.length > 500) list = list.slice(-500);
+        localStorage.setItem(key, JSON.stringify(list));
+        return record;
+      } catch (_) { return null; }
+    });
+  }
+  function getLocalInteractions(limit) {
+    limit = Math.max(1, Math.min(1000, Number(limit) || 200));
+    return localDb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction('interactions', 'readonly'), req = tx.objectStore('interactions').getAll();
+        req.onsuccess = function () { resolve((req.result || []).sort(function(a,b){return a.createdAt-b.createdAt;}).slice(-limit)); };
+        req.onerror = function () { resolve([]); };
+      });
+    }).catch(function () {
+      try { return JSON.parse(localStorage.getItem('mcb_relay_interactions_v1') || '[]').slice(-limit); }
+      catch (_) { return []; }
+    });
+  }
   function hmacRoomToken(keyText) {
     if (!w.crypto || !crypto.subtle || !w.TextEncoder) return Promise.reject(new Error('WebCrypto indisponível'));
     var enc = new TextEncoder();
@@ -111,7 +161,9 @@
     if (frame.type === 'message:deliver' || frame.type === 'sms:deliver' ||
         frame.type === 'comment:deliver' || frame.type === 'like:deliver') {
       /* A aplicação grava estes dados localmente; o relay não os persiste. */
-      emit(frame.type, frame);
+      saveLocal(frame.type, frame.data, frame.from, 'received').then(function(record){
+        emit(frame.type, Object.assign({}, frame, { localRecord: record }));
+      });
       return;
     }
     if (frame.type === 'pong') return;
@@ -190,10 +242,11 @@
     getRemoteShowcases: function () { sweep(); return Array.from(remote.values()); },
     publishShowcase: function (showcase) { return send({ type: 'showcase:announce', showcase: showcase }); },
     withdrawShowcase: function () { return send({ type: 'showcase:withdraw' }); },
-    sendMessage: function (data) { return send({ type: 'message:deliver', data: data }); },
-    sendSms: function (data) { return send({ type: 'sms:deliver', data: data }); },
-    sendComment: function (data) { return send({ type: 'comment:deliver', data: data }); },
-    sendLike: function (data) { return send({ type: 'like:deliver', data: data }); },
+    sendMessage: function (data) { saveLocal('message:deliver', data, '', 'sent'); return send({ type: 'message:deliver', data: data }); },
+    sendSms: function (data) { saveLocal('sms:deliver', data, '', 'sent'); return send({ type: 'sms:deliver', data: data }); },
+    sendComment: function (data) { saveLocal('comment:deliver', data, '', 'sent'); return send({ type: 'comment:deliver', data: data }); },
+    sendLike: function (data) { saveLocal('like:deliver', data, '', 'sent'); return send({ type: 'like:deliver', data: data }); },
+    getStoredInteractions: getLocalInteractions,
     getTraffic: function () { return budgetState(); }
   };
   w.MCBRelay = api;
