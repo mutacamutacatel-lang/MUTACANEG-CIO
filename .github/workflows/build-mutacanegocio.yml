@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/build-mutacanegocio.yml'
       - 'tools/apply-mutacabiz-update.py'
+      - 'tools/apply-mutacabiz-image-local.py'
       - 'tools/apply-mcb-device-fixes.py'
       - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
   workflow_dispatch:
@@ -75,6 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/apply-mutacabiz-update.py "$PROJECT_DIR"
+          python3 tools/apply-mutacabiz-image-local.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
       - name: Preparar código-fonte actualizado para análise
