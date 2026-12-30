@@ -11,7 +11,7 @@
   var TTL = 4500;
   var socket = null, active = false, reconnectTimer = 0, sweepTimer = 0;
   var cfg = null, remote = new Map(), listeners = Object.create(null);
-  var retry = 1500, stopped = false, deviceId = '';
+  var retry = 1500, stopped = false, deviceId = '', heartbeatTimer = 0;
 
   function emit(name, detail) {
     try { w.dispatchEvent(new CustomEvent('mcb:relay:' + name, { detail: detail || {} })); } catch (_) {}
@@ -155,6 +155,7 @@
       emit('showcases', { items: Array.from(remote.values()), count: remote.size });
       return;
     }
+    if (frame.type === 'showcase:heartbeat') { var seen=remote.get(String(frame.from)); if(seen){seen.seenAt=Date.now();emit('showcases',{items:Array.from(remote.values()),count:remote.size});} return; }
     if (frame.type === 'showcase:withdraw') {
       forgetRemote(frame.from); return;
     }
@@ -222,13 +223,15 @@
   function start() {
     stopped = false; connect();
     if (!sweepTimer) sweepTimer = setInterval(sweep, 1000);
+    if (!heartbeatTimer) heartbeatTimer = setInterval(function(){ if(active)send({type:'showcase:heartbeat'}); }, 2000);
   }
   function stop() {
     stopped = true;
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = 0;
     if (sweepTimer) clearInterval(sweepTimer);
-    sweepTimer = 0;
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    sweepTimer = 0; heartbeatTimer = 0;
     disconnect(1000, 'parado pelo utilizador');
   }
   function on(name, fn) {
