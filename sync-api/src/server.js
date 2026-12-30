@@ -89,7 +89,7 @@ app.get("/v1/relay", { websocket: true }, (socket) => {
     if (!cleanFrame(frame) || typeof frame.type !== "string")
       return send(socket, { type: "error", code: "INVALID_OR_FORBIDDEN_PAYLOAD" });
     if (frame.type === "ping") return send(socket, { type: "pong", at: Date.now() });
-    const allowed = new Set(["presence:request", "showcase:announce", "showcase:withdraw",
+    const allowed = new Set(["presence:request", "showcase:announce", "showcase:heartbeat", "showcase:withdraw",
       "message:deliver", "sms:deliver", "comment:deliver", "like:deliver", "delivery:ack"]);
     if (!allowed.has(frame.type)) return send(socket, { type: "error", code: "UNKNOWN_EVENT" });
     broadcast(peer.room, socket, { ...frame, from: peer.device, relayAt: Date.now() });
