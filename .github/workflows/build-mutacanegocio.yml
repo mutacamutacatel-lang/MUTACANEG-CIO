@@ -1,0 +1,74 @@
+name: Compilar MUTACANEGOCIO 1.7.9
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-mutacanegocio.yml'
+      - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter repositório
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extrair projecto Android do ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip"
+          test -s "$ZIP"
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          echo "Conteúdo extraído:"
+          find extracted -maxdepth 4 -type f | head -200
+          WRAPPER="$(find extracted -type f -name gradlew -print -quit)"
+          if [ -z "$WRAPPER" ]; then
+            echo "::error::O ZIP não contém gradlew. Não é possível compilar como projecto Gradle Android."
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$WRAPPER")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          chmod +x "$WRAPPER"
+
+      - name: Compilar APK debug
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Localizar e validar APK
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "::error::Gradle terminou sem gerar APK debug."
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.9_debug.apk"
+          echo "apk_path=output/MUTACANEGOCIO_1.7.9_debug.apk" >> "$GITHUB_OUTPUT"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.9_debug.apk"
+
+      - name: Publicar APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: MUTACANEGOCIO-1.7.9-debug-apk
+          path: output/MUTACANEGOCIO_1.7.9_debug.apk
+          if-no-files-found: error
+          retention-days: 30
