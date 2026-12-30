@@ -157,7 +157,8 @@ if marker not in s:
    try{history.pushState({mcbInternalBack:1},'',location.href)}catch(x){}
   }
  },true);
- // O motor CRDT existente já agenda eventos locais em 500ms; não retransmitir catálogo inteiro.\n document.addEventListener('visibilitychange',function(){
+ // O motor CRDT existente já agenda eventos locais em 500ms; não retransmitir catálogo inteiro.
+ document.addEventListener('visibilitychange',function(){
   if(document.hidden){
    try{if(typeof diffNow==='function')diffNow();if(typeof flushOutbox==='function')flushOutbox()}catch(e){}
   }else{
