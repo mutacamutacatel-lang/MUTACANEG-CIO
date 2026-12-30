@@ -6,6 +6,7 @@ on:
     paths:
       - "sync-api/**"
       - ".github/workflows/sync-api.yml"
+      - "source/app/src/main/assets/mcb-relay.js"
   pull_request:
     paths:
       - "sync-api/**"
@@ -25,3 +26,4 @@ jobs:
       - run: npm install --package-lock-only --ignore-scripts
       - run: npm ci --omit=dev --no-audit --no-fund
       - run: npm run check
+      - run: node --check ../source/app/src/main/assets/mcb-relay.js
