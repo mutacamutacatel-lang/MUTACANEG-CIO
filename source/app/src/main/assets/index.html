@@ -27384,7 +27384,7 @@ try{
       o.textContent='SIM '+x.slot+(x.carrier?' — '+x.carrier:'')+' — '+x.number;
       sel.appendChild(o);
     });
-    sel.addEventListener('change',function(){if(sel.value)mcbApplyNumber(sel.value,true)});
+    sel.onchange=function(){if(sel.value)mcbApplyNumber(sel.value,true)};
     sel.dataset.simValues=key;
   }
   window.__mcbSimPronto=function(){mcbFillSim()};
