@@ -27249,22 +27249,57 @@ try{
  try{var st=document.createElement('style');st.textContent='.mcbv-rgps,[data-action*="gps" i],.gps-button,.gps-btn,#gpsButton,#gps-button{display:none!important}';document.head.appendChild(st)}catch(e){}
 </script>
 
-<!-- MUTACABIZ: preenchimento SIM sem alterar o formulário original -->
+<!-- MUTACABIZ: autorização SIM explícita, recuperável e sem pedidos repetidos -->
 <script>
 (function(){
+  var mcbAutoAsked=false;
+  function mcbBridge(){return window.MutacaSIM||null}
+  function mcbPermissionStatus(){
+    try{var b=mcbBridge();return b&&b.getSimPermissionStatus?String(b.getSimPermissionStatus()):'UNAVAILABLE'}
+    catch(e){return 'UNAVAILABLE'}
+  }
   function mcbNums(){
     try{
-      var b=window.MutacaSIM;
-      if(!b||typeof b.getSimNumbers!=='function')return [];
+      var b=mcbBridge();
+      if(!b||typeof b.getSimNumbers!=='function'||!b.hasSimPermission())return [];
       return String(b.getSimNumbers()||'').split(',').map(function(v){
-        var s=String(v||'').trim(),d=s.replace(/\\D/g,'');
+        var s=String(v||'').trim(),d=s.replace(/\D/g,'');
         return d.length>=7&&d.length<=15?(s.charAt(0)==='+'?'+':'')+d:'';
       }).filter(Boolean).filter(function(v,i,a){return a.indexOf(v)===i});
     }catch(e){return []}
   }
+  function mcbPermissionPanel(input){
+    var box=document.getElementById('mcbSimPermissionPanel');
+    if(!box){
+      box=document.createElement('div');box.id='mcbSimPermissionPanel';
+      box.style.cssText='margin:5px 0;padding:8px;border:1px solid #d5dbe5;border-radius:8px;background:#f8fafc;font-size:11px;color:#333';
+      input.insertAdjacentElement('afterend',box);
+    }
+    var status=mcbPermissionStatus(),allowed=status==='GRANTED';
+    box.innerHTML='';
+    var msg=document.createElement('div');
+    msg.textContent=allowed
+      ?'Permissão SIM concedida. Se o número continuar vazio, a operadora pode não o ter disponibilizado ao Android.'
+      :status==='SETTINGS_REQUIRED'
+        ?'A autorização foi bloqueada. Abra as Definições da aplicação e active Telefone.'
+        :'É necessária autorização para consultar os cartões SIM. Os dados só são lidos após a sua autorização.';
+    box.appendChild(msg);
+    if(!allowed){
+      var btn=document.createElement('button');
+      btn.type='button';btn.textContent=status==='SETTINGS_REQUIRED'?'ABRIR DEFINIÇÕES':'AUTORIZAR ACESSO AO SIM';
+      btn.style.cssText='margin-top:7px;padding:8px 12px;border-radius:7px;background:#800000;color:#fff;font-weight:bold';
+      btn.addEventListener('click',function(){
+        try{var b=mcbBridge();if(b&&b.requestSimPermission)b.requestSimPermission()}
+        catch(e){}
+        setTimeout(mcbFillSim,500);
+      });
+      box.appendChild(btn);
+    }
+  }
   function mcbFillSim(){
     var input=document.getElementById('mgTel');
     if(!input)return;
+    mcbPermissionPanel(input);
     var nums=mcbNums(),sel=document.getElementById('mgSimSelect');
     if(nums.length<=1){
       if(sel&&sel.parentNode)sel.parentNode.removeChild(sel);
@@ -27290,6 +27325,10 @@ try{
   window.__mcbSimPronto=function(){mcbFillSim()};
   function mcbWatch(){
     mcbFillSim();
+    if(!mcbAutoAsked&&mcbPermissionStatus()!=='GRANTED'){
+      mcbAutoAsked=true;
+      try{var b=mcbBridge();if(b&&b.requestSimPermission)b.requestSimPermission()}catch(e){}
+    }
     try{new MutationObserver(function(){mcbFillSim()}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mcbWatch,{once:true});
