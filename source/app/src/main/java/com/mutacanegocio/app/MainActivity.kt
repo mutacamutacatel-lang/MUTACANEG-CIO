@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private var paginaPronta = false
     private var jsonPendente: Pair<String, String>? = null
     private var escolherFicheiro: ValueCallback<Array<Uri>>? = null
+    private var mutacaSimBridge: MutacaSimBridge? = null
 
     /** Executa JS na pagina, sempre na thread principal. */
     fun js(codigo: String) {
@@ -120,7 +121,7 @@ class MainActivity : AppCompatActivity() {
 
         // A mesma ponte com todos os nomes que o index.html procura.
         web.addJavascriptInterface(bridge, "AndroidQR")
-        web.addJavascriptInterface(bridge, "MutacaSIM")
+        mutacaSimBridge = MutacaSimBridge.register(this, web)
         web.addJavascriptInterface(bridge, "MutacaNative")
         web.addJavascriptInterface(bridge, "Android")
 
@@ -249,6 +250,7 @@ class MainActivity : AppCompatActivity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        mutacaSimBridge?.onRequestPermissionsResult(requestCode, grantResults)
         val concedido = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
         if (requestCode == COD_CAMERA && concedido) iniciarScan()
     }
