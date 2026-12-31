@@ -159,22 +159,25 @@ class MutacaSimBridge private constructor(
     }
 
     private fun readNumbers(): List<String> {
+        // Preservar a ordem física dos cartões: SIM 1 antes de SIM 2.
         val found = LinkedHashSet<String>()
         try {
             val sm = activity.getSystemService(SubscriptionManager::class.java)
             @Suppress("MissingPermission")
             val list = sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
-            list.forEach { info ->
-                readNumberFor(info).takeIf { it.isNotEmpty() }?.let { found.add(it) }
+            for (info in list) {
+                val number = readNumberFor(info)
+                if (number.isNotEmpty()) found.add(number)
             }
         } catch (_: Throwable) {}
-        if (found.isEmpty()) {
-            try {
-                val tm = activity.getSystemService(TelephonyManager::class.java)
-                @Suppress("MissingPermission")
-                normalize(tm?.line1Number).takeIf { it.isNotEmpty() }?.let { found.add(it) }
-            } catch (_: Throwable) {}
-        }
+
+        // Alguns fabricantes não expõem a lista de subscrições apesar da permissão.
+        // Tentar também a linha predefinida como último recurso, sem duplicar.
+        try {
+            val tm = activity.getSystemService(TelephonyManager::class.java)
+            @Suppress("MissingPermission")
+            normalize(tm?.line1Number).takeIf { it.isNotEmpty() }?.let { found.add(it) }
+        } catch (_: Throwable) {}
         return found.toList()
     }
 
@@ -218,7 +221,9 @@ class MutacaSimBridge private constructor(
     }
 
     fun onHostResume() {
-        if (hasSimPermission()) notifyReady()
+        // Reavaliar o estado mesmo depois de o utilizador negar ou alterar
+        // permissões nas Definições; o formulário actualiza o painel sem reiniciar.
+        notifyReady()
     }
 
     private fun notifyReady() {
