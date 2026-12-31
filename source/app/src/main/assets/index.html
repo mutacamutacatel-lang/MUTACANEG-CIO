@@ -27299,30 +27299,39 @@ try{
     }
   }
   function mcbFillSim(){
-    var input=document.getElementById('mgTel');
+    // Preencher os campos de telefone dos formulários visíveis, não apenas mgTel.
+    var campos=Array.prototype.slice.call(document.querySelectorAll(
+      '#mgTel,input[name="telefone"],input[type="tel"],input[id*="Tel"],input[id*="tel"]'
+    )).filter(function(el){
+      if(!el||el.disabled||el.readOnly||el.type==='hidden')return false;
+      try{return !!(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden'}catch(e){return true}
+    });
+    var input=document.getElementById('mgTel')||campos[0];
     if(!input)return;
+    if(campos.indexOf(input)<0)campos.unshift(input);
     mcbPermissionPanel(input);
     var nums=mcbNums(),sel=document.getElementById('mgSimSelect');
-    if(nums.length<=1){
+    if(!nums.length)return;
+    if(nums.length===1){
       if(sel&&sel.parentNode)sel.parentNode.removeChild(sel);
-      if(nums.length===1&&!String(input.value||'').trim())input.value=nums[0];
+      campos.forEach(function(el){if(!String(el.value||'').trim())el.value=nums[0]});
       return;
     }
     var simKey=nums.join('|');
-    if(sel&&sel.dataset.simValues===simKey)return;
     if(!sel){
       sel=document.createElement('select');sel.id='mgSimSelect';
       sel.setAttribute('aria-label','Seleccionar cartão SIM');
       sel.style.cssText='width:100%;margin:5px 0;padding:10px;border:1px solid #2563eb;border-radius:10px;background:#fff;color:#111';
       var first=document.createElement('option');first.value='';first.textContent='SELECCIONAR SIM';
       sel.appendChild(first);
-      nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
-      sel.addEventListener('change',function(){if(sel.value)input.value=sel.value});
+      sel.addEventListener('change',function(){
+        if(sel.value)campos.forEach(function(el){if(!String(el.value||'').trim())el.value=sel.value});
+      });
       input.insertAdjacentElement('afterend',sel);
     }else{
       while(sel.options.length>1)sel.remove(1);
-      nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
     }
+    nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
     sel.dataset.simValues=simKey;
   }
   window.__mcbSimPronto=function(){mcbFillSim()};
