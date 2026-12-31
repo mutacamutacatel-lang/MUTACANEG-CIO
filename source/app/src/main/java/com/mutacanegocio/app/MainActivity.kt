@@ -23,7 +23,7 @@ import com.google.zxing.integration.android.IntentIntegrator
 import org.json.JSONObject
 
 /**
- * Casca nativa do MUTACANEGOCIO 1.7.9.
+ * Casca nativa do MUTACANEGOCIO 1.7.14.
  * Carrega o index.html dos assets SEM o alterar e expoe a ponte
  * AndroidQR (SMS, SIM, assinatura, mesh, QR, ficheiros).
  */
