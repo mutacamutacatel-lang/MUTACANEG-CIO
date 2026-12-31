@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mesh: MeshManager
     private lateinit var bridge: Bridge
     private var paginaPronta = false
+    @Volatile private var backDispatchPending = false
     private var jsonPendente: Pair<String, String>? = null
     private var escolherFicheiro: ValueCallback<Array<Uri>>? = null
     private var mutacaSimBridge: MutacaSimBridge? = null
@@ -167,8 +168,24 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // Um toque = uma pagina anterior (o HTML gere os modais).
-                if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                // A app e uma SPA: o historico principal e NAVSTACK no index.html.
+                // Primeiro deixar o proprio sistema fechar modais/paginas; so depois
+                // recorrer ao historico real do WebView.
+                if (backDispatchPending) return
+                backDispatchPending = true
+                if (!paginaPronta) {
+                    backDispatchPending = false
+                    if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                    return
+                }
+                web.evaluateJavascript(
+                    "(function(){try{if(typeof window.deviceBack==='function'){var r=window.deviceBack();return r===false?'FALLBACK':'HANDLED';}return 'FALLBACK';}catch(e){return 'FALLBACK';}})()"
+                ) { result ->
+                    backDispatchPending = false
+                    if (result == "\"FALLBACK\"" || result == "null") {
+                        if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                    }
+                }
             }
         })
 
