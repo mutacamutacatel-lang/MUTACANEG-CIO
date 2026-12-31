@@ -37,8 +37,9 @@ class MutacaSimBridge private constructor(
 
     @JavascriptInterface
     fun hasSimPermission(): Boolean =
-        granted(Manifest.permission.READ_PHONE_NUMBERS) ||
-            granted(Manifest.permission.READ_PHONE_STATE)
+        granted(Manifest.permission.READ_PHONE_STATE) &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                granted(Manifest.permission.READ_PHONE_NUMBERS))
 
     @JavascriptInterface
     fun requestSimPermission(): Boolean {
@@ -50,10 +51,14 @@ class MutacaSimBridge private constructor(
                 try {
                     androidx.core.app.ActivityCompat.requestPermissions(
                         activity,
-                        arrayOf(
-                            Manifest.permission.READ_PHONE_NUMBERS,
-                            Manifest.permission.READ_PHONE_STATE
-                        ),
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            arrayOf(
+                                Manifest.permission.READ_PHONE_NUMBERS,
+                                Manifest.permission.READ_PHONE_STATE
+                            )
+                        } else {
+                            arrayOf(Manifest.permission.READ_PHONE_STATE)
+                        },
                         MainActivity.COD_SIM
                     )
                 } catch (_: Throwable) {
@@ -75,7 +80,7 @@ class MutacaSimBridge private constructor(
     }
 
     @JavascriptInterface
-    fun getSimNumber(): String = readNumbers().firstOrNull() ?: ""
+    fun getSimNumber(): String = getSimNumbers().substringBefore(",")
 
     @JavascriptInterface
     fun getSimPhoneNumber(): String = getSimNumber()
@@ -104,8 +109,7 @@ class MutacaSimBridge private constructor(
         val arr = JSONArray()
         try {
             val sm = activity.getSystemService(SubscriptionManager::class.java)
-            if (granted(Manifest.permission.READ_PHONE_STATE) ||
-                granted(Manifest.permission.READ_PHONE_NUMBERS)) {
+            if (hasSimPermission()) {
                 @Suppress("MissingPermission")
                 val list = sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
                 list.forEach { info ->
@@ -125,8 +129,7 @@ class MutacaSimBridge private constructor(
         val found = LinkedHashSet<String>()
         try {
             val sm = activity.getSystemService(SubscriptionManager::class.java)
-            val list = if (granted(Manifest.permission.READ_PHONE_STATE) ||
-                granted(Manifest.permission.READ_PHONE_NUMBERS)) {
+            val list = if (hasSimPermission()) {
                 @Suppress("MissingPermission")
                 sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
             } else emptyList()
