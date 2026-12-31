@@ -1,28 +1,34 @@
 package com.mutacanegocio.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Ponte SIM isolada. Não substitui nem altera AndroidQR/Bridge.
- * O Android/operador pode não expor MSISDN; nesse caso devolve "".
+ * Ponte SIM independente. A autorização é pedida uma vez ao abrir o formulário;
+ * recusas podem ser repetidas e recusas permanentes encaminham para Definições.
  */
 class MutacaSimBridge private constructor(
     private val activity: AppCompatActivity,
     private val webView: WebView
 ) {
     @Volatile private var pedidoIniciado = false
-    @Volatile private var pedidoConcluido = false
+    private val prefs by lazy {
+        activity.getSharedPreferences("mutaca_sim_permissions", AppCompatActivity.MODE_PRIVATE)
+    }
 
     companion object {
         fun register(activity: AppCompatActivity, webView: WebView): MutacaSimBridge {
@@ -35,34 +41,53 @@ class MutacaSimBridge private constructor(
     private fun granted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
 
-    @JavascriptInterface
-    fun hasSimPermission(): Boolean =
-        granted(Manifest.permission.READ_PHONE_STATE) &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                granted(Manifest.permission.READ_PHONE_NUMBERS))
+    private fun requiredPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) arrayOf(
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_PHONE_NUMBERS
+        ) else arrayOf(Manifest.permission.READ_PHONE_STATE)
 
     @JavascriptInterface
+    fun hasSimPermission(): Boolean = requiredPermissions().all { granted(it) }
+
+    @JavascriptInterface
+    fun getSimPermissionStatus(): String {
+        val missing = requiredPermissions().filterNot { granted(it) }
+        if (missing.isEmpty()) return "GRANTED"
+        val permanent = missing.any {
+            prefs.getBoolean("asked_$it", false) &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
+        }
+        return if (permanent) "SETTINGS_REQUIRED" else "DENIED"
+    }
+
+    /** Chamado pelo botão de autorização; nunca fica bloqueado após uma recusa. */
+    @JavascriptInterface
     fun requestSimPermission(): Boolean {
-        if (hasSimPermission()) return true
+        if (hasSimPermission()) {
+            notifyReady()
+            return true
+        }
         synchronized(this) {
-            if (pedidoIniciado || pedidoConcluido) return false
+            if (pedidoIniciado) return false
+            val missing = requiredPermissions().filterNot { granted(it) }
+            val permanent = missing.any {
+                prefs.getBoolean("asked_$it", false) &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
+            }
+            if (permanent) {
+                openSettings()
+                return false
+            }
             pedidoIniciado = true
+            missing.forEach { prefs.edit().putBoolean("asked_$it", true).apply() }
             activity.runOnUiThread {
                 try {
-                    androidx.core.app.ActivityCompat.requestPermissions(
-                        activity,
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            arrayOf(
-                                Manifest.permission.READ_PHONE_NUMBERS,
-                                Manifest.permission.READ_PHONE_STATE
-                            )
-                        } else {
-                            arrayOf(Manifest.permission.READ_PHONE_STATE)
-                        },
-                        MainActivity.COD_SIM
+                    ActivityCompat.requestPermissions(
+                        activity, missing.toTypedArray(), MainActivity.COD_SIM
                     )
                 } catch (_: Throwable) {
-                    pedidoConcluido = true
+                    pedidoIniciado = false
                     notifyReady()
                 }
             }
@@ -71,11 +96,24 @@ class MutacaSimBridge private constructor(
     }
 
     @JavascriptInterface
-    fun getSimNumbers(): String {
-        if (!hasSimPermission()) {
-            requestSimPermission()
-            return ""
+    fun openSimPermissionSettings() {
+        openSettings()
+    }
+
+    private fun openSettings() {
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + activity.packageName)
+                ))
+            } catch (_: Throwable) {}
         }
+    }
+
+    @JavascriptInterface
+    fun getSimNumbers(): String {
+        if (!hasSimPermission()) return ""
         return readNumbers().joinToString(",")
     }
 
@@ -89,37 +127,31 @@ class MutacaSimBridge private constructor(
     fun getLine1Number(): String = getSimNumber()
 
     @JavascriptInterface
-    fun getSimCountryIso(): String {
-        return try {
-            val tm = activity.getSystemService(TelephonyManager::class.java)
-            (tm?.simCountryIso ?: tm?.networkCountryIso ?: "").uppercase()
-        } catch (_: Throwable) { "" }
-    }
+    fun getSimCountryIso(): String = try {
+        val tm = activity.getSystemService(TelephonyManager::class.java)
+        (tm?.simCountryIso ?: tm?.networkCountryIso ?: "").uppercase()
+    } catch (_: Throwable) { "" }
 
     @JavascriptInterface
-    fun getNetworkOperator(): String {
-        return try {
-            val tm = activity.getSystemService(TelephonyManager::class.java)
-            tm?.networkOperatorName ?: tm?.simOperatorName ?: ""
-        } catch (_: Throwable) { "" }
-    }
+    fun getNetworkOperator(): String = try {
+        val tm = activity.getSystemService(TelephonyManager::class.java)
+        tm?.networkOperatorName ?: tm?.simOperatorName ?: ""
+    } catch (_: Throwable) { "" }
 
     @JavascriptInterface
     fun getSimDetails(): String {
         val arr = JSONArray()
+        if (!hasSimPermission()) return arr.toString()
         try {
             val sm = activity.getSystemService(SubscriptionManager::class.java)
-            if (hasSimPermission()) {
-                @Suppress("MissingPermission")
-                val list = sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
-                list.forEach { info ->
-                    val number = readNumberFor(info)
-                    arr.put(JSONObject()
-                        .put("slot", info.simSlotIndex + 1)
-                        .put("number", number)
-                        .put("countryIso", info.countryIso ?: "")
-                        .put("carrier", info.carrierName?.toString() ?: ""))
-                }
+            @Suppress("MissingPermission")
+            val list = sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
+            list.forEach { info ->
+                arr.put(JSONObject()
+                    .put("slot", info.simSlotIndex + 1)
+                    .put("number", readNumberFor(info))
+                    .put("countryIso", info.countryIso ?: "")
+                    .put("carrier", info.carrierName?.toString() ?: ""))
             }
         } catch (_: Throwable) {}
         return arr.toString()
@@ -129,17 +161,12 @@ class MutacaSimBridge private constructor(
         val found = LinkedHashSet<String>()
         try {
             val sm = activity.getSystemService(SubscriptionManager::class.java)
-            val list = if (hasSimPermission()) {
-                @Suppress("MissingPermission")
-                sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
-            } else emptyList()
+            @Suppress("MissingPermission")
+            val list = sm?.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
             list.forEach { info ->
-                val n = readNumberFor(info)
-                if (n.isNotEmpty()) found.add(n)
+                readNumberFor(info).takeIf { it.isNotEmpty() }?.let { found.add(it) }
             }
         } catch (_: Throwable) {}
-
-        // Último recurso exigido: linha padrão do TelephonyManager.
         if (found.isEmpty()) {
             try {
                 val tm = activity.getSystemService(TelephonyManager::class.java)
@@ -152,7 +179,6 @@ class MutacaSimBridge private constructor(
 
     private fun readNumberFor(info: SubscriptionInfo): String {
         val subId = info.subscriptionId
-        // Android 13+: SubscriptionManager.getPhoneNumber(subscriptionId).
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 val sm = activity.getSystemService(SubscriptionManager::class.java)
@@ -165,11 +191,10 @@ class MutacaSimBridge private constructor(
                 normalize(info.number).takeIf { it.isNotEmpty() }?.let { return it }
             } catch (_: Throwable) {}
         }
-        // Fallback por subscrição.
         try {
-            val base = activity.getSystemService(TelephonyManager::class.java)
+            val tm = activity.getSystemService(TelephonyManager::class.java)
             @Suppress("MissingPermission")
-            normalize(base?.createForSubscriptionId(subId)?.line1Number)
+            normalize(tm?.createForSubscriptionId(subId)?.line1Number)
                 .takeIf { it.isNotEmpty() }?.let { return it }
         } catch (_: Throwable) {}
         return ""
@@ -187,9 +212,12 @@ class MutacaSimBridge private constructor(
 
     fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray) {
         if (requestCode != MainActivity.COD_SIM) return
-        pedidoConcluido = true
         pedidoIniciado = false
         notifyReady()
+    }
+
+    fun onHostResume() {
+        if (hasSimPermission()) notifyReady()
     }
 
     private fun notifyReady() {
