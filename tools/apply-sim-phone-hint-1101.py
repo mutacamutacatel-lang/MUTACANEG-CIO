@@ -5,6 +5,14 @@ import re, sys
 
 root = Path(sys.argv[1]).resolve()
 
+# Identificar inequivocamente esta compilação.
+vp = root / "app/build.gradle"
+vs = vp.read_text(encoding="utf-8")
+vs, c1 = re.subn(r"versionCode\s+\d+", "versionCode 11001", vs, count=1)
+vs, c2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.10.1"', vs, count=1)
+assert c1 == 1 and c2 == 1, "Não foi possível actualizar a versão do APK"
+vp.write_text(vs, encoding="utf-8")
+
 def read(rel):
     p = root / rel
     return p.read_text(encoding="utf-8")
@@ -197,9 +205,9 @@ new_block = r'''<!-- MUTACABIZ: leitura SIM + Phone Number Hint oficial + cache 
   function nums(){
     try{
       var b=bridge();if(!b)return [];
-      var raw=b.getSimNumbers?String(b.getSimNumbers()||''):'';
       var saved=b.getSavedPhoneNumber?String(b.getSavedPhoneNumber()||''):'';
-      if(saved)raw+=(raw?',':'')+saved;
+      var raw=b.getSimNumbers?String(b.getSimNumbers()||''):'';
+      if(saved)raw=saved+(raw?','+raw:'');
       return raw.split(',').map(function(v){
         var x=String(v||'').trim(),d=x.replace(/\D/g,'');
         return d.length>=7&&d.length<=15?(x.charAt(0)==='+'?'+':'')+d:'';
