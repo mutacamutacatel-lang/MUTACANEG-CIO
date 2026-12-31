@@ -27248,5 +27248,51 @@ try{
 })();
  try{var st=document.createElement('style');st.textContent='.mcbv-rgps,[data-action*="gps" i],.gps-button,.gps-btn,#gpsButton,#gps-button{display:none!important}';document.head.appendChild(st)}catch(e){}
 </script>
+
+<!-- MUTACABIZ: preenchimento SIM sem alterar o formulário original -->
+<script>
+(function(){
+  function mcbNums(){
+    try{
+      var b=window.MutacaSIM;
+      if(!b||typeof b.getSimNumbers!=='function')return [];
+      return String(b.getSimNumbers()||'').split(',').map(function(v){
+        var s=String(v||'').trim(),d=s.replace(/\\D/g,'');
+        return d.length>=7&&d.length<=15?(s.charAt(0)==='+'?'+':'')+d:'';
+      }).filter(Boolean).filter(function(v,i,a){return a.indexOf(v)===i});
+    }catch(e){return []}
+  }
+  function mcbFillSim(){
+    var input=document.getElementById('mgTel');
+    if(!input)return;
+    var nums=mcbNums(),sel=document.getElementById('mgSimSelect');
+    if(nums.length<=1){
+      if(sel&&sel.parentNode)sel.parentNode.removeChild(sel);
+      if(nums.length===1&&!String(input.value||'').trim())input.value=nums[0];
+      return;
+    }
+    if(!sel){
+      sel=document.createElement('select');sel.id='mgSimSelect';
+      sel.setAttribute('aria-label','Seleccionar cartão SIM');
+      sel.style.cssText='width:100%;margin:5px 0;padding:10px;border:1px solid #2563eb;border-radius:10px;background:#fff;color:#111';
+      var first=document.createElement('option');first.value='';first.textContent='SELECCIONAR SIM';
+      sel.appendChild(first);
+      nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
+      sel.addEventListener('change',function(){if(sel.value)input.value=sel.value});
+      input.insertAdjacentElement('afterend',sel);
+    }else{
+      while(sel.options.length>1)sel.remove(1);
+      nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
+    }
+  }
+  window.__mcbSimPronto=function(){mcbFillSim()};
+  function mcbWatch(){
+    mcbFillSim();
+    try{new MutationObserver(function(){mcbFillSim()}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mcbWatch,{once:true});
+  else mcbWatch();
+})();
+</script>
 </body>
 </html>
