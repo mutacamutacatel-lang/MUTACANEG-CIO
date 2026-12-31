@@ -303,6 +303,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         try { web.onResume() } catch (e: Throwable) {}
+        // Ao regressar das Definições, actualizar imediatamente o estado SIM.
+        try { mutacaSimBridge?.onHostResume() } catch (e: Throwable) {}
     }
 
     companion object {
