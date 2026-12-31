@@ -1,5 +1,6 @@
 name: Compilar MUTACANEGOCIO 1.7.14
 # Build actualizado: fluxo de permissões SIM recuperável
+# Recompilação de validação após correcções do fluxo de autorização
 
 on:
   workflow_dispatch:
