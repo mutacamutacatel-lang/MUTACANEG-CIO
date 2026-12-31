@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida o contrato Android/SIM/Mesh do projecto Kotlin antes da compilacao."""
+"""Valida o contrato Android/SIM/Mesh do projecto Kotlin antes da compilacao (1.7.14)."""
 from pathlib import Path
 import sys
 
