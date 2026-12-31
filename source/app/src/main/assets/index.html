@@ -27276,6 +27276,8 @@ try{
       input.insertAdjacentElement('afterend',box);
     }
     var status=mcbPermissionStatus(),allowed=status==='GRANTED';
+    if(box.dataset.permissionState===status)return;
+    box.dataset.permissionState=status;
     box.innerHTML='';
     var msg=document.createElement('div');
     msg.textContent=allowed
@@ -27321,6 +27323,7 @@ try{
       while(sel.options.length>1)sel.remove(1);
       nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
     }
+    sel.dataset.simValues=simKey;
   }
   window.__mcbSimPronto=function(){mcbFillSim()};
   function mcbWatch(){
