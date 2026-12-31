@@ -40,7 +40,7 @@ class Bridge(
         ContextCompat.checkSelfPermission(activity, p) == PackageManager.PERMISSION_GRANTED
 
     // ---------- identidade do dispositivo / da app ----------
-    @JavascriptInterface fun getContractVersion(): String = "1.7.14"
+    @JavascriptInterface fun getContractVersion(): String = "1.7.15"
 
     @JavascriptInterface fun getDeviceId(): String =
         Settings.Secure.getString(activity.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
