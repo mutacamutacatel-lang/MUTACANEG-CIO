@@ -233,7 +233,7 @@ new_block = r'''<!-- MUTACABIZ: leitura SIM + Phone Number Hint oficial + cache 
     }else if(st==='SETTINGS_REQUIRED'){
       msg='A autorização Telefone foi bloqueada. Abra as Definições da aplicação e active a permissão.';
     }else msg='Autorize o acesso ao estado/número do SIM para tentar a leitura automática.';
-    box.textContent=msg;
+    if(box.dataset.message!==msg){box.dataset.message=msg;box.textContent=msg;}
     var btn=document.getElementById('mcbReadDeviceNumber');
     if(!btn){
       btn=document.createElement('button');btn.id='mcbReadDeviceNumber';btn.type='button';
@@ -249,7 +249,7 @@ new_block = r'''<!-- MUTACABIZ: leitura SIM + Phone Number Hint oficial + cache 
         abrirHint(true);
       });
       box.appendChild(btn);
-    }
+    }else if(btn.parentNode!==box){box.appendChild(btn)}
   }
   function camposVisiveis(){
     return Array.prototype.slice.call(document.querySelectorAll(
