@@ -27271,6 +27271,8 @@ try{
       if(nums.length===1&&!String(input.value||'').trim())input.value=nums[0];
       return;
     }
+    var simKey=nums.join('|');
+    if(sel&&sel.dataset.simValues===simKey)return;
     if(!sel){
       sel=document.createElement('select');sel.id='mgSimSelect';
       sel.setAttribute('aria-label','Seleccionar cartão SIM');
