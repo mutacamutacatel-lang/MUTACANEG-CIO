@@ -44,8 +44,10 @@ new = '''        onBackPressedDispatcher.addCallback(this, object : OnBackPresse
                 }
             }
         })'''
-assert old in s, "Bloco OnBackPressedDispatcher original não encontrado"
-s = s.replace(old, new, 1)
+if old in s:
+    s = s.replace(old, new, 1)
+elif "backDispatchPending" not in s and "window.deviceBack" not in s and "__appBack" not in s:
+    raise AssertionError("Bloco OnBackPressedDispatcher não reconhecido; atualização interrompida para proteger a navegação existente.")
 write(p, s)
 
 # HTML: substitui o ciclo lento de 15s/120s por push MQTT + verificação adaptativa.
