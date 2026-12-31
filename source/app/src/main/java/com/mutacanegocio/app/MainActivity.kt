@@ -167,8 +167,17 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // Um toque = uma pagina anterior (o HTML gere os modais).
-                if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+                // O HTML decide a pagina anterior; nao usar WebView.goBack(),
+                // que concorria com os varios controladores popstate.
+                if (!::web.isInitialized || !paginaPronta) {
+                    moveTaskToBack(true)
+                    return
+                }
+                web.evaluateJavascript(
+                    "(function(){try{return !!(window.__mcbAndroidBack&&window.__mcbAndroidBack())}catch(e){return false}})()"
+                ) { resultado ->
+                    if (resultado != "true") moveTaskToBack(true)
+                }
             }
         })
 
