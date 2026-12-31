@@ -15,12 +15,7 @@
 </script>
 <script src="mcb-relay.js"></script>
 
-<script>/* VOLTAR nativo: regista primeiro, uma página por toque */
-addEventListener('popstate',function(e){if(window.mcbvVoltarInterno&&window.mcbvVoltarInterno()){e.stopImmediatePropagation();history.pushState({mcbModal:1},'');return}var n=0;try{n=modalStack.length}catch(x){}
- if(!n||!window.mcbBackHandled)return;e.stopImmediatePropagation();
- var b=history.back;history.back=function(){};
- try{if(n>1){modalStack.pop();renderModal()}else window.mcbBackHandled()}finally{history.back=b}
- setTimeout(function(){try{if(modalStack.length&&!(history.state&&history.state.mcbG))history.pushState({mcbG:1,mcbModal:1},'')}catch(x){}},30)},true);</script>
+<script>/* Voltar nativo centralizado em deviceBack; popstate fica reservado ao histórico real. */</script>
 <script>/* reenviar e receber de novo as vitrines, uma só vez */
 try{if(!localStorage.getItem('mcb_reparo_espelho_2')){Object.keys(localStorage).forEach(function(k){if(/mcb_(enviado_v35|pub_hash_v36|snap_hash_v36|img_ok_)/.test(k))localStorage.removeItem(k)});localStorage.setItem('mcb_reparo_espelho_2','1')}}catch(e){}</script>
 <script>/* partilha só com rede ou mesh nativa */
@@ -6456,9 +6451,17 @@ window.closeModal=function(){stopCamera();if(!modalStack.length)return;modalStac
 window.mcbBackHandled=function(){
   var st=history.state||{};
   if(modalStack.length){stopCamera();modalStack.pop();renderModal();
-    if(!modalStack.length&&(st.mcbModal||st.mcbOrphan))history.back();return true}
-  if(st.mcbModal||st.mcbOrphan){history.back();return true}
-  return false};
+    if(!modalStack.length&&(st.mcbModal||st.mcbOrphan)){
+      try{history.replaceState({mcbHandled:1},'',location.href)}catch(e){}
+    }
+    return true;
+  }
+  if(st.mcbModal||st.mcbOrphan){
+    try{history.replaceState({mcbHandled:1},'',location.href)}catch(e){}
+    return true;
+  }
+  return false;
+};
 /* remove botões FECHAR/✕ e acrescenta ELIMINAR CONTA no perfil */
 function tidy(){
   document.querySelectorAll('#modal-root button,.mcb-profile-foot button').forEach(function(b){
@@ -16271,7 +16274,7 @@ if(PAGE==='elim'&&typeof GEST_VIT!=='undefined'&&GEST_VIT>=0){vitGestBack();retu
 if($('#lkov'))return true;
 if(PAGE!=='home'){go(parentOf(PAGE),true);return true}
 BKT=0;toast('Já estás na página principal');return true}window.deviceBack=deviceBack;
-(function(){function _trap(){try{for(var _i=0;_i<12;_i++){history.pushState({m:1},'');}}catch(x){}} _trap(); try{addEventListener('popstate',function(){try{history.pushState({m:1},'');}catch(x){} try{deviceBack()}catch(e){}});}catch(x){}})();
+/* O Android chama __mcbAndroidBack directamente. Nao criar entradas artificiais no historico. */
 /* ---- QR: geração nativa Android (ZXing) com fallback web ---- */
 const X=[],Y=[];(()=>{let x=1;for(let i=0;i<255;i++){X[i]=x;Y[x]=i;x<<=1;if(x>255)x^=285}})();
 function rs(d,n){let g=[1];for(let i=0;i<n;i++){const h=Array(g.length+1).fill(0);g.forEach((c,j)=>{h[j]^=c;h[j+1]^=c?X[(Y[c]+i)%255]:0});g=h}
@@ -27262,13 +27265,62 @@ try{
     try{
       var b=mcbBridge();
       if(!b||typeof b.getSimNumbers!=='function'||!b.hasSimPermission())return [];
-      return String(b.getSimNumbers()||'').split(',').map(function(v){
-        var s=String(v||'').trim(),d=s.replace(/\D/g,'');
-        return d.length>=7&&d.length<=15?(s.charAt(0)==='+'?'+':'')+d:'';
-      }).filter(Boolean).filter(function(v,i,a){return a.indexOf(v)===i});
-    }catch(e){return []}
+      return String(b.getSimNumbers(<!-- MUTACABIZ: leitura SIM 1/SIM 2 e preenchimento dos campos de telefone/ID -->
+<script>
+(function(){
+  var mcbAutoAsked=false, lastKey='';
+  function mcbBridge(){return window.MutacaSIM||null}
+  function mcbPermissionStatus(){
+    try{var b=mcbBridge();return b&&b.getSimPermissionStatus?String(b.getSimPermissionStatus()):'UNAVAILABLE'}
+    catch(e){return 'UNAVAILABLE'}
+  }
+  function mcbReadEntries(){
+    var b=mcbBridge(), out=[];
+    if(!b)return out;
+    try{
+      if(typeof b.getSimDetails==='function'){
+        var raw=b.getSimDetails();
+        var rows=Array.isArray(raw)?raw:JSON.parse(String(raw||'[]'));
+        if(Array.isArray(rows)) rows.forEach(function(x){
+          var s=String(x&&x.number||'').trim(),d=s.replace(/\D/g,'');
+          if(d.length>=7&&d.length<=15)out.push({
+            slot:Number(x.slot)||out.length+1,
+            carrier:String(x.carrier||'').trim(),
+            number:(s.charAt(0)==='+'?'+':'')+d
+          });
+        });
+      }
+    }catch(e){}
+    if(!out.length){
+      try{
+        if(typeof b.getSimNumbers==='function'&&(!b.hasSimPermission||b.hasSimPermission())){
+          String(b.getSimNumbers()||'').split(/[,;\s]+/).forEach(function(s){
+            var d=s.replace(/\D/g,'');
+            if(d.length>=7&&d.length<=15&&!out.some(function(x){return x.number===d}))
+              out.push({slot:out.length+1,carrier:'',number:(s.charAt(0)==='+'?'+':'')+d});
+          });
+        }
+      }catch(e){}
+    }
+    out.sort(function(a,b){return a.slot-b.slot});
+    return out.filter(function(x,i,a){return a.findIndex(function(y){return y.number===x.number})===i});
+  }
+  function mcbTargets(){
+    var out=[],seen=[];
+    function add(el){if(el&&el.tagName==='INPUT'&&!el.disabled&&seen.indexOf(el)<0){seen.push(el);out.push(el)}}
+    add(document.getElementById('mgTel'));
+    document.querySelectorAll('input[type="tel"],input[autocomplete="tel"],input[name*="phone" i],input[name*="telefone" i],input[id*="phone" i],input[id*="telefone" i]').forEach(add);
+    document.querySelectorAll('input').forEach(function(el){
+      var labels=[];
+      try{if(el.labels)Array.prototype.forEach.call(el.labels,function(l){labels.push(l.textContent||'')})}catch(e){}
+      var p=el.closest('.form-field,.field,.form-group');
+      if(p){var l=p.querySelector('label');if(l)labels.push(l.textContent||'')}
+      if(/(?:ID\s*(?:OU|\/)?\s*(?:N[ÚU]MERO|TELEFONE)|N[ÚU]MERO.{0,20}TELEFONE|PHONE\s*ID)/i.test(labels.join(' ')))add(el);
+    });
+    return out;
   }
   function mcbPermissionPanel(input){
+    if(!input)return;
     var box=document.getElementById('mcbSimPermissionPanel');
     if(!box){
       box=document.createElement('div');box.id='mcbSimPermissionPanel';
@@ -27277,55 +27329,70 @@ try{
     }
     var status=mcbPermissionStatus(),allowed=status==='GRANTED';
     if(box.dataset.permissionState===status)return;
-    box.dataset.permissionState=status;
-    box.innerHTML='';
+    box.dataset.permissionState=status;box.innerHTML='';
     var msg=document.createElement('div');
     msg.textContent=allowed
-      ?'Permissão SIM concedida. Se o número continuar vazio, a operadora pode não o ter disponibilizado ao Android.'
+      ?'Acesso aos cartões SIM autorizado. Se o número estiver vazio, a operadora pode não o disponibilizar ao Android.'
       :status==='SETTINGS_REQUIRED'
         ?'A autorização foi bloqueada. Abra as Definições da aplicação e active Telefone.'
-        :'É necessária autorização para consultar os cartões SIM. Os dados só são lidos após a sua autorização.';
+        :'Autorize o acesso para tentar preencher o número dos cartões SIM Unitel/Africell.';
     box.appendChild(msg);
     if(!allowed){
-      var btn=document.createElement('button');
-      btn.type='button';btn.textContent=status==='SETTINGS_REQUIRED'?'ABRIR DEFINIÇÕES':'AUTORIZAR ACESSO AO SIM';
+      var btn=document.createElement('button');btn.type='button';
+      btn.textContent=status==='SETTINGS_REQUIRED'?'ABRIR DEFINIÇÕES':'AUTORIZAR ACESSO AO SIM';
       btn.style.cssText='margin-top:7px;padding:8px 12px;border-radius:7px;background:#800000;color:#fff;font-weight:bold';
       btn.addEventListener('click',function(){
-        try{var b=mcbBridge();if(b&&b.requestSimPermission)b.requestSimPermission()}
-        catch(e){}
-        setTimeout(mcbFillSim,500);
+        try{var bridge=mcbBridge();if(bridge){if(status==='SETTINGS_REQUIRED'&&bridge.openSimPermissionSettings)bridge.openSimPermissionSettings();else if(bridge.requestSimPermission)bridge.requestSimPermission()}}catch(e){}
       });
       box.appendChild(btn);
     }
   }
+  function mcbApplyNumber(number,force){
+    mcbTargets().forEach(function(input){
+      if(force||!String(input.value||'').trim()){
+        input.value=number;
+        try{input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+      }
+    });
+  }
   function mcbFillSim(){
-    var input=document.getElementById('mgTel');
+    var targets=mcbTargets(),input=document.getElementById('mgTel')||targets[0];
     if(!input)return;
     mcbPermissionPanel(input);
-    var nums=mcbNums(),sel=document.getElementById('mgSimSelect');
-    if(nums.length<=1){
+    var entries=mcbReadEntries(),key=entries.map(function(x){return x.slot+':'+x.carrier+':'+x.number}).join('|');
+    var sel=document.getElementById('mgSimSelect');
+    if(!entries.length){
       if(sel&&sel.parentNode)sel.parentNode.removeChild(sel);
-      if(nums.length===1&&!String(input.value||'').trim())input.value=nums[0];
       return;
     }
-    var simKey=nums.join('|');
-    if(sel&&sel.dataset.simValues===simKey)return;
+    if(entries.length===1){
+      if(sel&&sel.parentNode)sel.parentNode.removeChild(sel);
+      mcbApplyNumber(entries[0].number,false);
+      return;
+    }
+    if(sel&&sel.dataset.simValues===key)return;
     if(!sel){
       sel=document.createElement('select');sel.id='mgSimSelect';
       sel.setAttribute('aria-label','Seleccionar cartão SIM');
       sel.style.cssText='width:100%;margin:5px 0;padding:10px;border:1px solid #2563eb;border-radius:10px;background:#fff;color:#111';
-      var first=document.createElement('option');first.value='';first.textContent='SELECCIONAR SIM';
-      sel.appendChild(first);
-      nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
-      sel.addEventListener('change',function(){if(sel.value)input.value=sel.value});
       input.insertAdjacentElement('afterend',sel);
-    }else{
-      while(sel.options.length>1)sel.remove(1);
-      nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
     }
-    sel.dataset.simValues=simKey;
+    sel.innerHTML='';
+    var first=document.createElement('option');first.value='';first.textContent='SELECCIONAR CARTÃO SIM';sel.appendChild(first);
+    entries.forEach(function(x){
+      var o=document.createElement('option');o.value=x.number;
+      o.textContent='SIM '+x.slot+(x.carrier?' — '+x.carrier:'')+' — '+x.number;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change',function(){if(sel.value)mcbApplyNumber(sel.value,true)});
+    sel.dataset.simValues=key;
   }
   window.__mcbSimPronto=function(){mcbFillSim()};
+  window.__mcbAndroidBack=function(){
+    try{if(typeof window.mcbvVoltarInterno==='function'&&window.mcbvVoltarInterno())return true}catch(e){}
+    try{if(typeof window.deviceBack==='function')return !!window.deviceBack()}catch(e){}
+    return false;
+  };
   function mcbWatch(){
     mcbFillSim();
     if(!mcbAutoAsked&&mcbPermissionStatus()!=='GRANTED'){
@@ -27338,5 +27405,3 @@ try{
   else mcbWatch();
 })();
 </script>
-</body>
-</html>
