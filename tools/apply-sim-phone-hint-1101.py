@@ -159,7 +159,7 @@ if "COD_PHONE_HINT" not in s:
     anchor = '''        val qr = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)'''
     insert = '''        if (requestCode == COD_PHONE_HINT) {
             if (resultCode == Activity.RESULT_OK) {
-                val number = data?.getStringExtra(Identity.EXTRA_PHONE_NUMBER).orEmpty()
+                val number = try { Identity.getSignInClient(this).getPhoneNumberFromIntent(data) } catch (_: Throwable) { "" }
                 if (number.isNotBlank()) {
                     val saved = mutacaSimBridge?.savePhoneNumberHint(number) ?: false
                     if (!saved) js("try{window.__mcbSimHintError&&window.__mcbSimHintError('O número foi escolhido, mas não foi possível associá-lo à operadora activa.')}catch(e){}")
