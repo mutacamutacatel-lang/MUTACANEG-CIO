@@ -1,6 +1,7 @@
 package com.mutacanegocio.app
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -27,7 +28,7 @@ class MutacaSimBridge private constructor(
 ) {
     @Volatile private var pedidoIniciado = false
     private val prefs by lazy {
-        activity.getSharedPreferences("mutaca_sim_permissions", AppCompatActivity.MODE_PRIVATE)
+        activity.getSharedPreferences("mutaca_sim_permissions", Context.MODE_PRIVATE)
     }
 
     companion object {
