@@ -19,6 +19,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
+ * Validacao CI: fluxo de permissões SIM recuperável.
  * Ponte SIM independente. A autorização é pedida uma vez ao abrir o formulário;
  * recusas podem ser repetidas e recusas permanentes encaminham para Definições.
  */
