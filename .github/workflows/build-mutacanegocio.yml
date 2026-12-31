@@ -9,6 +9,7 @@ on:
       - 'tools/apply-mutacabiz-image-local.py'
       - 'tools/apply-mutacabiz-update-190.py'
       - 'tools/apply-mutacabiz-update-110.py'
+      - 'tools/apply-sim-phone-hint-1101.py'
       - 'tools/apply-mcb-device-fixes.py'
       - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
       - 'tools/apply-mutacabiz-update.py'
@@ -94,6 +95,12 @@ jobs:
           python3 tools/apply-mutacabiz-update-110.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
+      - name: Aplicar leitura SIM e Phone Number Hint MUTACANEGOCIO 1.10.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/apply-sim-phone-hint-1101.py "$PROJECT_DIR"
+          python3 "$PROJECT_DIR/tools/check_contract.py"
       - name: Validar cliente de espelhamento
         shell: bash
         run: |
@@ -117,14 +124,14 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACABIZ_1.10.0_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACABIZ_1.10.0_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACABIZ_1.10.0_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.1_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.1_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.1_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACABIZ-1.10.0-debug-apk
-          path: output/MUTACABIZ_1.10.0_debug.apk
+          name: MUTACANEGOCIO-1.10.1-debug-apk
+          path: output/MUTACANEGOCIO_1.10.1_debug.apk
           if-no-files-found: error
           retention-days: 30
