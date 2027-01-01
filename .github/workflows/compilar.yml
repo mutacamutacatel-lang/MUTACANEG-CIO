@@ -1,4 +1,4 @@
-name: Compilar MUTACANEGOCIO 1.7.14
+name: Compilar MUTACANEGOCIO 1.7.17
 # Build actualizado: fluxo de permissões SIM recuperável
 # Recompilação de validação após correcções do fluxo de autorização
 
@@ -12,6 +12,8 @@ on:
       - "source/settings.gradle"
       - "source/gradle.properties"
       - "tools/check_contract.py"
+      - "source/app/src/main/java/com/mutacanegocio/app/MutacaSmsBridge.java"
+      - "source/app/src/main/java/com/mutacanegocio/app/MutacaSmsReceiver.java"
       - ".github/workflows/compilar.yml"
   push:
     branches: [ main ]
@@ -82,17 +84,17 @@ jobs:
           cd source
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             gradle --no-daemon assembleRelease --stacktrace
-            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MUTACANEGOCIO_1.7.14.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MUTACANEGOCIO_1.7.17.apk"
           else
             gradle --no-daemon assembleDebug --stacktrace
-            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/MUTACANEGOCIO_1.7.14.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/MUTACANEGOCIO_1.7.17.apk"
           fi
-          test -s "$GITHUB_WORKSPACE/MUTACANEGOCIO_1.7.14.apk"
+          test -s "$GITHUB_WORKSPACE/MUTACANEGOCIO_1.7.17.apk"
 
       - name: Publicar artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO_1.7.14
-          path: MUTACANEGOCIO_1.7.14.apk
+          name: MUTACANEGOCIO_1.7.17
+          path: MUTACANEGOCIO_1.7.17.apk
           if-no-files-found: error
           retention-days: 30
