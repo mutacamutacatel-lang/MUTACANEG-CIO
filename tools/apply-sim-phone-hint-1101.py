@@ -337,8 +337,7 @@ for imp, anchor in [
     ("import android.telecom.TelecomManager\n", "import android.os.Bundle\n"),
     ("import android.os.Handler\n", "import android.os.Bundle\n"),
     ("import android.os.Looper\n", "import android.os.Bundle\n"),
-    ("import android.telephony.ServiceState\n", "import android.telecom.TelecomManager\n"),
-    ("import android.telephony.SubscriptionManager\n", "import android.telephony.ServiceState\n"),
+    ("import android.telephony.SubscriptionManager\n", "import android.telecom.TelecomManager\n"),
     ("import android.telephony.TelephonyManager\n", "import android.telephony.SubscriptionManager\n")
 ]:
     if imp.strip() not in s:
@@ -394,13 +393,9 @@ new_call = '''    /** Chamada normal da operadora; tenta terminar automaticament
             subscriptions.any { info ->
                 val tm = getSystemService(TelephonyManager::class.java)
                     ?.createForSubscriptionId(info.subscriptionId)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    val state = tm?.serviceState?.state
-                    state == ServiceState.STATE_IN_SERVICE ||
-                        (state == null && tm?.simState == TelephonyManager.SIM_STATE_READY)
-                } else {
-                    tm?.simState == TelephonyManager.SIM_STATE_READY
-                }
+                tm != null &&
+                    tm.simState == TelephonyManager.SIM_STATE_READY &&
+                    tm.networkOperator.isNotBlank()
             }
         } catch (_: Throwable) { false }
         if (!hasCoverage) return "NO_COVERAGE"
