@@ -1,4 +1,4 @@
-name: Compilar MUTACABIZ 1.10.0
+name: Compilar MUTACANEGOCIO 1.7.16
 
 on:
   push:
@@ -13,6 +13,8 @@ on:
       - 'source/app/src/main/assets/index.html'
       - 'source/app/src/main/java/com/mutacanegocio/app/Bridge.kt'
       - 'source/app/src/main/java/com/mutacanegocio/app/MainActivity.kt'
+      - 'source/app/src/main/java/com/mutacanegocio/app/MutacaCallBridge.java'
+      - 'source/app/build.gradle'
       - 'source/app/src/main/AndroidManifest.xml'
       - 'tools/apply-mcb-device-fixes.py'
       - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
@@ -77,34 +79,14 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Aplicar actualização MUTACABIZ 1.8.0
+      - name: Verificar ficheiros nativos da validação
         shell: bash
         run: |
           set -euo pipefail
-          python3 tools/apply-mutacabiz-update.py "$PROJECT_DIR"
-          python3 tools/apply-mutacabiz-image-local.py "$PROJECT_DIR"
-          python3 "$PROJECT_DIR/tools/check_contract.py"
+          test -s "$PROJECT_DIR/app/src/main/java/com/mutacanegocio/app/MutacaCallBridge.java"
+          grep -q 'MutacaCall' "$PROJECT_DIR/app/src/main/java/com/mutacanegocio/app/MainActivity.kt"
+          grep -q 'ANSWER_PHONE_CALLS' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
 
-      - name: Aplicar actualização nativa e segurança MUTACABIZ 1.9.0 sem GPS
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 tools/apply-mutacabiz-update-190.py "$PROJECT_DIR"
-          python3 "$PROJECT_DIR/tools/check_contract.py"
-
-      - name: Aplicar navegação interna e espelhamento responsivo MUTACABIZ 1.10.0
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 tools/apply-mutacabiz-update-110.py "$PROJECT_DIR"
-          python3 "$PROJECT_DIR/tools/check_contract.py"
-
-      - name: Aplicar leitura SIM e Phone Number Hint MUTACANEGOCIO 1.10.3
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 tools/apply-sim-phone-hint-1101.py "$PROJECT_DIR"
-          python3 "$PROJECT_DIR/tools/check_contract.py"
       - name: Validar cliente de espelhamento
         shell: bash
         run: |
@@ -128,14 +110,14 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.16_debug.apk"
           test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
           ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.10.3-debug-apk
+          name: MUTACANEGOCIO-1.7.16-debug-apk
           path: output/MUTACANEGOCIO_1.10.3_debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -146,8 +128,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create mutacanegocio-1.10.3-debug output/MUTACANEGOCIO_1.10.3_debug.apk \
+          gh release create mutacanegocio-1.7.16-debug output/MUTACANEGOCIO_1.10.3_debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "MUTACANEGOCIO 1.10.3 Debug" \
-            --notes "APK Debug com validação complementar por chamada celular e confirmação efectiva por SMS. A chamada usa a operadora; a aprovação exige o código SMS." \
+            --title "MUTACANEGOCIO 1.7.16 Debug" \
+            --notes "APK Debug com ponte nativa MutacaCall, validação por chamada e confirmação SMS de 6 dígitos." \
             --latest
