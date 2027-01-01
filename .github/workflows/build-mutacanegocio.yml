@@ -139,3 +139,15 @@ jobs:
           path: output/MUTACANEGOCIO_1.10.2_debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publicar APK Debug na página de Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create mutacanegocio-1.10.2-debug output/MUTACANEGOCIO_1.10.2_debug.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "MUTACANEGOCIO 1.10.2 Debug" \
+            --notes "APK Debug com validação complementar por chamada celular e confirmação efectiva por SMS. A chamada usa a operadora; a aprovação exige o código SMS." \
+            --latest
