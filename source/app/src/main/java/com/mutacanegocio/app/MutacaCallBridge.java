@@ -117,7 +117,9 @@ public final class MutacaCallBridge {
         pendingNumber = number; pendingToken = token;
         finished = false; sawRinging = false; sawOffhook = false;
 
-        String[] required = new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS};
+        String[] required = Build.VERSION.SDK_INT >= 26
+                ? new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS}
+                : new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE};
         List<String> missing = new ArrayList<>();
         for (String permission : required) {
             if (Build.VERSION.SDK_INT >= 23 &&
