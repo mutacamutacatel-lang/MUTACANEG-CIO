@@ -11,8 +11,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.telephony.SmsManager
-import android.telephony.SubscriptionManager
-import android.telephony.TelephonyManager
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import androidx.core.content.ContextCompat
@@ -28,7 +26,7 @@ import java.security.MessageDigest
  * Ponte nativa exposta ao index.html como AndroidQR (e tambem
  * MutacaSIM / MutacaNative / Android, o mesmo objecto).
  * So expoe o necessario a MUTACA-BIZ: SMS de
- * confirmacao, numeros do SIM, assinatura da app e transporte mesh.
+ * confirmacao SMS, assinatura da app e transporte mesh.
  * Nenhum dado fora da MUTACA-BIZ e lido nem enviado.
  */
 class Bridge(
@@ -40,7 +38,7 @@ class Bridge(
         ContextCompat.checkSelfPermission(activity, p) == PackageManager.PERMISSION_GRANTED
 
     // ---------- identidade do dispositivo / da app ----------
-    @JavascriptInterface fun getContractVersion(): String = "1.7.15"
+    @JavascriptInterface fun getContractVersion(): String = "1.7.18"
 
     @JavascriptInterface fun getDeviceId(): String =
         Settings.Secure.getString(activity.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
@@ -69,50 +67,6 @@ class Bridge(
             }
             MessageDigest.getInstance("SHA-256").digest(bytes)
                 .joinToString("") { "%02x".format(it) }
-        } catch (e: Throwable) { "" }
-    }
-
-    // ---------- SIM / operadora ----------
-    @JavascriptInterface fun getSimNumbers(): String {
-        if (!temPermissao(Manifest.permission.READ_PHONE_NUMBERS) &&
-            !temPermissao(Manifest.permission.READ_PHONE_STATE)) {
-            activity.pedirPermissoes(
-                arrayOf(Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.READ_PHONE_STATE),
-                MainActivity.COD_SIM
-            )
-            return ""
-        }
-        val numeros = linkedSetOf<String>()
-        try {
-            val sm = activity.getSystemService(SubscriptionManager::class.java)
-            @Suppress("MissingPermission")
-            sm?.activeSubscriptionInfoList?.forEach { info ->
-                val n = info.number?.trim().orEmpty()
-                if (n.isNotEmpty()) numeros.add(n)
-            }
-        } catch (e: Throwable) {}
-        try {
-            val tm = activity.getSystemService(TelephonyManager::class.java)
-            @Suppress("MissingPermission")
-            val n = tm?.line1Number?.trim().orEmpty()
-            if (n.isNotEmpty()) numeros.add(n)
-        } catch (e: Throwable) {}
-        return numeros.joinToString(";")
-    }
-
-    @JavascriptInterface fun getSimNumber(): String = getSimNumbers().substringBefore(";")
-
-    @JavascriptInterface fun getSimCountryIso(): String {
-        return try {
-            val tm = activity.getSystemService(TelephonyManager::class.java)
-            (tm?.simCountryIso ?: tm?.networkCountryIso ?: "").uppercase()
-        } catch (e: Throwable) { "" }
-    }
-
-    @JavascriptInterface fun getNetworkOperator(): String {
-        return try {
-            val tm = activity.getSystemService(TelephonyManager::class.java)
-            tm?.networkOperatorName ?: tm?.simOperatorName ?: ""
         } catch (e: Throwable) { "" }
     }
 
