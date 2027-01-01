@@ -27043,9 +27043,6 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
    var el=document.getElementById('md_telefone');
    var telNovo=el?num(el.value):'';
    if(telNovo&&!mesmoTel(telNovo,u.telefone)){
-    var sims=await simNumeros();
-    if(sims&&sims.length&&!sims.some(function(s){return mesmoTel(s,telNovo)}))
-     return aviso('Troca negada: o novo número não é igual ao do cartão SIM inserido.');
     if(numeroRegistado(telNovo)&&!confirm('Este número já está registado. Trocar o seu ID para ele?'))return;
    }
    var r=await o.apply(this,arguments);
