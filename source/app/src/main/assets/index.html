@@ -1341,7 +1341,7 @@ async function requestPhoneVerification(phone,purpose,onVerified,countryCode){
     var recebido=await new Promise(function(resolve){sessao.resolve=resolve;if(sessao.recebido){resolve(true);return}sessao.timer=setTimeout(function(){resolve(false)},restante)});
     var duracao=Date.now()-inicio;if(duracao<1000)await new Promise(function(resolve){setTimeout(resolve,1000-duracao)});
     if(!recebido||!sessao.recebido)throw new Error('SMS_NAO_RECEBIDO');
-    if(typeof onVerified==='function')onVerified();
+    if(typeof onVerified==='function')await onVerified();
     return true;
   }catch(err){
     var msg=err&&err.message==='SEM_PERMISSAO_SMS'?'Autorize as permissões de envio e recepção de SMS e tente novamente.':err&&err.message==='FALHA_ENVIO_SMS'?'Não foi possível enviar o SMS. Verifique saldo, cobertura e permissões.':'O SMS de confirmação não chegou a este aparelho em 7 segundos. O cadastro não foi concluído.';
@@ -26739,105 +26739,18 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
     ONLINE: servidor SMS (MCB_SMS_ENDPOINT / mcb_sms_endpoint /
     /api/send-verification). Sem nenhum dos dois, bloqueia e diz
     porque: nunca finge envio nem mostra o codigo no ecra. */
- var smsSessao=null,smsPedidoPendente=null;
- function gerarCodigo6(){var a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%1000000).padStart(6,'0')}
- function telIntlSms(tel,pais){
-  var d=num(tel);if(d.indexOf('00')===0)d=d.slice(2);
-  var cod='';
-  if(pais){var ps=String(pais).trim();
-   if(/^\+?[\d\s-]+$/.test(ps))cod=num(ps);
-   else if(typeof countryInfo==='function'){try{var ci=countryInfo(ps);if(ci&&ci[1])cod=num(ci[1])}catch(e){}}}
-  if(d.length<=9){if(!cod)cod='244';d=cod+d.replace(/^0+/,'')}
-  return d.length>=9?'+'+d:'';
- }
- function smsLimiteOk(tel){
-  try{var k=num(tel).slice(-9),agora=Date.now();
-   var reg=JSON.parse(localStorage.getItem('mcb_sms_envios_v1')||'{}')||{};
-   var arr=(reg[k]||[]).filter(function(t){return agora-t<3600000});
-   if(arr.length>=5){reg[k]=arr;localStorage.setItem('mcb_sms_envios_v1',JSON.stringify(reg));return false}
-   arr.push(agora);reg[k]=arr;localStorage.setItem('mcb_sms_envios_v1',JSON.stringify(reg));return true;
-  }catch(e){return true}
- }
- async function enviarSmsCodigo(tel,codigo,finalidade,pais){
-  var numero=telIntlSms(tel,pais);
-  if(!numero)return {ok:false,erro:'Número de telefone inválido para envio de SMS.'};
-  if(!smsLimiteOk(numero))return {ok:false,numero:numero,erro:'Limite de envios de SMS para este número atingido. Aguarde algum tempo e tente novamente.'};
-  var texto='MUTACA-BIZ: o seu código de confirmação é '+codigo+'. Válido por 10 minutos. Não partilhe este código com ninguém.';
-  var pontes=[window.MutacaSMS,window.MutacaSIM,window.AndroidQR,window.MutacaNative,window.AndroidBridge,window.Android];
-  var metodos=['sendSms','sendSMS','enviarSms','sendTextMessage'];
-  for(var i=0;i<pontes.length;i++){var b=pontes[i];if(!b)continue;
-   for(var j=0;j<metodos.length;j++){var m=metodos[j];if(typeof b[m]!=='function')continue;
-    try{var r=await b[m](numero,texto);
-     if(r===false||r==='false'||r===0||r==='0')continue;
-     return {ok:true,via:'APK (SIM do aparelho)',numero:numero};
-    }catch(e){}}}
-  var url='';try{url=window.MCB_SMS_ENDPOINT||localStorage.getItem('mcb_sms_endpoint')||((typeof VERIFICATION_ENDPOINT!=='undefined')?VERIFICATION_ENDPOINT:'')||''}catch(e){}
-  if(url&&!(url.charAt(0)==='/'&&!/^https?:$/.test(location.protocol))){
-   try{var ctl=window.AbortController?new AbortController():null;
-    var t=ctl?setTimeout(function(){ctl.abort()},12000):0;
-    var resp=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:numero,code:codigo,purpose:finalidade||'',channels:['sms'],text:texto}),signal:ctl?ctl.signal:undefined});
-    if(t)clearTimeout(t);
-    if(resp&&resp.ok)return {ok:true,via:'servidor SMS',numero:numero};
-   }catch(e){}}
-  return {ok:false,numero:numero,erro:'SMS não enviado: este aparelho não tem a ponte nativa sendSms do APK nem servidor SMS configurado. Por segurança, sem o código recebido por SMS no número registado, a operação fica bloqueada.'};
- }
- function marcarSmsConfirmado(tel){window.__mcbSmsOk={tel9:num(tel).slice(-9),exp:Date.now()+600000}}
- window.__mcbSmsOkTel=function(tel){var v=window.__mcbSmsOk;return !!(v&&v.exp>Date.now()&&v.tel9&&v.tel9===num(tel).slice(-9))};
- function mostrarModalSms(){
-  var o=smsSessao.o,numero=telIntlSms(o.tel,o.pais);
-  openModal(o.titulo||'CONFIRMAÇÃO POR SMS',
-   '<div class="country-hint">'+esc(o.descricao||'')+'</div>'
-   +'<p>Enviámos um SMS com um <b>código de 6 dígitos</b> para o número real registado: <b>'+esc(numero)+'</b>.</p>'
-   +'<div class="form-field"><label>CÓDIGO SMS DE 6 DÍGITOS *</label><input id="mcbSmsCodigo" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required></div>'
-   +'<button class="btn-block btn-green" onclick="mcbSmsConfirmarCodigo()">CONFIRMAR CÓDIGO</button>'
-   +'<button class="btn-block" onclick="mcbSmsReenviarCodigo()">REENVIAR SMS</button>'
-   +'<p>O código é válido por 10 minutos. Só o proprietário do número o recebe.</p>');
- }
+ /* Confirmações secundárias também usam recepção automática no próprio aparelho.
+    Não existe campo para digitar o código nem envio por servidor. */
  async function confirmarCodigoSms(o){
-  var codigo=gerarCodigo6();
-  var r=await enviarSmsCodigo(o.tel,codigo,o.finalidade,o.pais);
-  if(!r.ok){smsPedidoPendente=o;
-   openModal(o.titulo||'CONFIRMAÇÃO POR SMS',
-    '<div class="country-hint">'+esc(o.descricao||'')+'</div>'
-    +'<p><b>'+esc(r.erro)+'</b></p>'
-    +'<p>O código tem de chegar por SMS ao número real registado: <b>'+esc(telIntlSms(o.tel,o.pais))+'</b>.</p>'
-    +'<button class="btn-block btn-green" onclick="mcbSmsRepetirEnvio()">TENTAR ENVIAR NOVAMENTE</button>'
-    +'<button class="btn-block" onclick="closeModal()">CANCELAR</button>');
-   return false;}
-  smsSessao={codigo:codigo,exp:Date.now()+600000,tentativas:0,reenviados:0,ultimoEnvio:Date.now(),o:o,via:r.via};
-  mostrarModalSms();
-  showToast('Código de 6 dígitos enviado por SMS para '+telIntlSms(o.tel,o.pais),'success');
-  return true;
+  return await requestPhoneVerification(
+   o.tel,
+   o.finalidade||'CONFIRMACAO',
+   async function(){ if(typeof o.onOk==='function') await o.onOk(); },
+   o.pais
+  );
  }
- window.mcbSmsRepetirEnvio=function(){var o=smsPedidoPendente;if(!o)return;smsPedidoPendente=null;closeModal();confirmarCodigoSms(o)};
- window.mcbSmsReenviarCodigo=async function(){
-  if(!smsSessao)return;
-  var espera=60-Math.floor((Date.now()-smsSessao.ultimoEnvio)/1000);
-  if(espera>0)return aviso('Aguarde '+espera+' segundos para reenviar o SMS.');
-  if(smsSessao.reenviados>=3)return aviso('Limite de reenvios atingido. Cancele e tente novamente mais tarde.');
-  var o=smsSessao.o,codigo=gerarCodigo6();
-  var r=await enviarSmsCodigo(o.tel,codigo,o.finalidade,o.pais);
-  if(!r.ok)return aviso(r.erro);
-  smsSessao.codigo=codigo;smsSessao.exp=Date.now()+600000;smsSessao.tentativas=0;
-  smsSessao.reenviados++;smsSessao.ultimoEnvio=Date.now();
-  var inp=document.getElementById('mcbSmsCodigo');if(inp)inp.value='';
-  showToast('Novo código de 6 dígitos enviado por SMS para '+telIntlSms(o.tel,o.pais),'success');
- };
- window.mcbSmsConfirmarCodigo=async function(){
-  if(!smsSessao)return;
-  var inp=document.getElementById('mcbSmsCodigo');
-  var valor=String((inp&&inp.value)||'').replace(/\D/g,'');
-  if(Date.now()>smsSessao.exp){smsSessao=null;closeModal();return aviso('Código expirado. Peça um novo código SMS.')}
-  if(!/^\d{6}$/.test(valor))return aviso('Escreva o código de 6 dígitos recebido por SMS.');
-  if(valor!==smsSessao.codigo){smsSessao.tentativas++;
-   if(smsSessao.tentativas>=5){smsSessao=null;closeModal();return aviso('Demasiadas tentativas. Operação cancelada por segurança.')}
-   return aviso('Código incorrecto. Restam '+(5-smsSessao.tentativas)+' tentativas.')}
-  var onOk=smsSessao.o.onOk;smsSessao=null;closeModal();
-  if(typeof onOk==='function')await onOk();
- };
- window.mcbEnviarSmsCodigo=enviarSmsCodigo;
  window.mcbConfirmarCodigoSms=confirmarCodigoSms;
- /* ===== SMS6-FIM ===== */
+
  function numeroRegistado(tel){
   var a=todasContas().find(function(x){
    return mesmoTel(x.telefone,tel)||mesmoTel(x.whatsapp,tel)||mesmoTel(x.simNumero,tel)});
