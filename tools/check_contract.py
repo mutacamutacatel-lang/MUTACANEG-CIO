@@ -48,7 +48,7 @@ required_manifest = [
     "BLUETOOTH_ADVERTISE", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN",
     "NEARBY_WIFI_DEVICES", "android.hardware.telephony",
 ]
-required_index = ["MutacaSIM", "getSimNumbers", "__mcbSimPronto", "mcbAguardarSmsCadastro", "prepararRecepcaoSms", "__mcbSmsRecebido", "sendSms(", "7000"]
+required_index = ["MutacaSIM", "getSimNumbers", "__mcbSimPronto", "mcbAguardarSmsCadastro", "mgRegistar", "prepararRecepcaoSms", "__mcbSmsRecebido", "sendSms(", "7000", "requestPhoneVerification"]
 required_sms = ["prepararRecepcaoSms", "sendSms", "entregarSmsRecebido", "RECEIVE_SMS", "SEND_SMS"]
 required_receiver = ["SMS_RECEIVED_ACTION", "getMessagesFromIntent", "MutacaSmsBridge.entregarSmsRecebido"]
 checks = [
@@ -70,6 +70,18 @@ for label, content, tokens in checks:
 for forbidden in ["AndroidSimReader", "TextRecognition", "play-services-mlkit"]:
     if forbidden in main or forbidden in bridge or forbidden in sim or forbidden in mesh:
         errors.append("Componente proibido encontrado: " + forbidden)
+
+for token in ["validarNumeroPorChamada", "MutacaCall", "verificationCodeInput", "confirmPhoneVerification"]:
+    if token in index or token in main or token in manifest:
+        errors.append("Método/campo antigo de chamada ou validação manual encontrado: " + token)
+
+request_start = index.find("async function requestPhoneVerification(")
+request_end = index.find("\nfunction openLoginModal", request_start)
+if request_start >= 0:
+    request_body = index[request_start:request_end if request_end > request_start else request_start + 7000]
+    for token in ["fetch(", "MCB_SMS_ENDPOINT", "VERIFICATION_ENDPOINT"]:
+        if token in request_body:
+            errors.append("Validação de cadastro ainda usa internet/servidor: " + token)
 
 if errors:
     print("\n".join(errors))
