@@ -8,14 +8,12 @@ android {
     compileSdk 34
 
     defaultConfig {
-        // ATENCAO: para ACTUALIZAR o APK ja instalado, applicationId e a
-        // chave de assinatura tem de ser EXACTAMENTE os do APK actual.
-        // Se o pacote actual for outro, mude aqui e no AndroidManifest.
+        // Manter estes identificadores para permitir a actualização da instalação existente.
         applicationId "com.mutacanegocio.app"
         minSdk 24
         targetSdk 34
-        versionCode 1718
-        versionName "1.7.18"
+        versionCode 1719
+        versionName "1.7.19"
     }
 
     signingConfigs {
@@ -34,7 +32,10 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-            if (System.getenv("KEYSTORE_PATH")) signingConfig signingConfigs.release
+            if (!System.getenv("KEYSTORE_PATH")) {
+                throw new GradleException("A chave de assinatura anterior é obrigatória para gerar o APK Release.")
+            }
+            signingConfig signingConfigs.release
         }
         debug { minifyEnabled false }
     }
