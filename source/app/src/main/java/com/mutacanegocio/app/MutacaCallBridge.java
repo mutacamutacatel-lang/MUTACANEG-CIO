@@ -19,7 +19,6 @@ import android.telephony.TelephonyManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,7 +117,7 @@ public final class MutacaCallBridge {
         pendingNumber = number; pendingToken = token;
         finished = false; sawRinging = false; sawOffhook = false;
 
-        String[] required = new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE};
+        String[] required = new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS};
         List<String> missing = new ArrayList<>();
         for (String permission : required) {
             if (Build.VERSION.SDK_INT >= 23 &&
@@ -199,15 +198,13 @@ public final class MutacaCallBridge {
     }
 
     private boolean endCall() {
-        // endCall nao e API publica para apps comuns em todas as versoes.
-        // Usar reflexao e reportar falha se o Android/OEM bloquear o acesso.
+        // API publica a partir do Android 9 (API 28); exige ANSWER_PHONE_CALLS.
+        if (Build.VERSION.SDK_INT < 28) return false;
         try {
+            if (activity.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS)
+                    != PackageManager.PERMISSION_GRANTED) return false;
             TelecomManager telecom = (TelecomManager) activity.getSystemService(Context.TELECOM_SERVICE);
-            if (telecom == null) return false;
-            Method method = TelecomManager.class.getDeclaredMethod("endCall");
-            method.setAccessible(true);
-            Object result = method.invoke(telecom);
-            return Boolean.TRUE.equals(result);
+            return telecom != null && telecom.endCall();
         } catch (Throwable e) { return false; }
     }
 
