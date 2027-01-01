@@ -14924,7 +14924,7 @@ a.mg-btn{display:block;box-sizing:border-box;text-decoration:none;text-align:cen
 #mgOv.mg-cadastro.mg-compact .mg-box h2{font-size:1rem!important;line-height:1.25!important;margin:4px 0 8px!important}
 #mgOv.mg-cadastro.mg-compact .mg-box h2:after{width:56px!important;height:3px!important;margin:7px auto 0!important}
 #mgOv.mg-cadastro.mg-compact .mg-fg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#mgOv.mg-cadastro.mg-compact .mg-fg .f{grid-column:1/-1}
+#mgOv.mg-cadastro.mg-compact .mg-fg .f{grid-column:1/-1}#mgOv.mg-cadastro.mg-compact .mg-tel-validacao{grid-column:1/-1;display:flex;align-items:stretch;gap:5px;min-width:0}#mgOv.mg-cadastro.mg-compact .mg-tel-validacao input{flex:1;min-width:0;width:0}#mgOv.mg-cadastro.mg-compact .mg-tel-validacao button{flex:0 0 66px;width:66px;padding:0 5px;border:0;border-radius:9px;background:#15803d;color:#fff;font-size:11px;font-weight:900;letter-spacing:.2px}
 #mgOv.mg-cadastro.mg-compact .mg-box input,#mgOv.mg-cadastro.mg-compact .mg-box select{height:36px!important;box-sizing:border-box!important;padding:0 10px!important;margin:0!important;font-size:13px!important;border-width:1.5px!important;border-radius:10px!important;min-width:0!important;width:100%!important;text-overflow:ellipsis}
 #mgOv.mg-cadastro.mg-compact .mg-box input::placeholder{font-size:12px!important}
 #mgOv.mg-cadastro.mg-compact .mg-lbl{grid-column:1/-1;font-size:10px!important;margin:2px 0 -2px!important;text-align:left}
@@ -17715,12 +17715,12 @@ function mgContactos(fim){ const m=mgMsg(fim); return `<div class="mg-fig">
 function mgIdade(){ const a=+document.getElementById('mgAno').value, m=+document.getElementById('mgMes').value, d=+document.getElementById('mgDia').value, el=document.getElementById('mgIdade'); const h=new Date();
   if(!a||!m||!d||a<1900||a>h.getFullYear()||d>31){ el.value=''; return; }
   let idade=h.getFullYear()-a; if(h.getMonth()+1<m||(h.getMonth()+1===m&&h.getDate()<d)) idade--; el.value=idade>=0?idade+' anos':''; }
-function mgForm(next,back){ window.MG_BACK=back||''; const meses=MG_MESES.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+function mgForm(next,back){ window.MG_BACK=back||''; window.__mgTelCadastroOk=''; const meses=MG_MESES.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
   mgShow(`<style>#mgOv.mg-cadastro{background:#ffffff!important;background-image:linear-gradient(rgba(37,99,235,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,.06) 1px,transparent 1px)!important;background-size:26px 26px!important;color:#0f172a!important}#mgOv.mg-cadastro .mg-top{background:rgba(255,255,255,.92)!important;border-bottom:2px solid #2563eb!important;box-shadow:0 4px 18px rgba(37,99,235,.15)!important}#mgOv.mg-cadastro .mg-box{background:#ffffff!important;border:2px solid #2563eb!important;border-radius:24px!important;box-shadow:0 0 0 4px rgba(37,99,235,.10),0 0 34px rgba(56,189,248,.35),0 18px 40px rgba(27,53,96,.18)!important;margin-top:18px!important;padding-top:22px!important;position:relative!important;overflow:hidden!important}#mgOv.mg-cadastro .mg-box:before{content:'';position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#1b3560,#2563eb,#38bdf8,#2563eb,#1b3560)}#mgOv.mg-cadastro .mg-box h2{color:#1b3560!important;font-size:1.3rem!important;font-weight:900!important;line-height:1.3!important;letter-spacing:.3px!important}#mgOv.mg-cadastro .mg-box h2:after{content:'';display:block;width:86px;height:5px;background:linear-gradient(90deg,#1b3560,#2563eb,#38bdf8);border-radius:999px;margin:14px auto 0;box-shadow:0 0 16px rgba(56,189,248,.7)}#mgOv.mg-cadastro .mg-box input,#mgOv.mg-cadastro .mg-box select{background:#f8fbff!important;color:#0f172a!important;border:2px solid #2563eb!important;border-radius:14px!important;padding:13px 14px!important;box-shadow:0 1px 4px rgba(37,99,235,.10),inset 0 0 0 1px rgba(37,99,235,.12)!important;outline:none!important}#mgOv.mg-cadastro .mg-box input:focus,#mgOv.mg-cadastro .mg-box select:focus{border-color:#1b3560!important;box-shadow:0 0 0 4px rgba(37,99,235,.18),0 0 22px rgba(56,189,248,.45)!important}#mgOv.mg-cadastro .mg-lbl{color:#1b3560!important;font-weight:900!important;letter-spacing:1px!important;font-size:.78rem!important}#mgOv.mg-cadastro #mgIdade{background:#eff6ff!important;border-color:#93c5fd!important;color:#1b3560!important}#mgOv.mg-cadastro .mg-btn{background:linear-gradient(135deg,#1b3560,#2563eb,#38bdf8)!important;color:#fff!important;border-radius:14px!important;border:1px solid rgba(255,255,255,.5)!important;box-shadow:0 10px 26px rgba(37,99,235,.42),inset 0 1px 0 rgba(255,255,255,.35)!important;letter-spacing:.8px!important;text-transform:uppercase!important}#mgOv.mg-cadastro .voltar-fixo{background:#1b3560!important;color:#fff!important;border:1px solid #2563eb!important;box-shadow:0 4px 14px rgba(37,99,235,.35)!important}#mgOv.mg-cadastro #mgErroCadastro{display:none;background:#fee2e2!important;color:#b91c1c!important;border:2px solid #b91c1c!important;border-radius:14px!important;padding:12px 14px!important;font-size:14px!important;font-weight:800!important;line-height:1.4!important;text-align:center!important;margin:0 0 12px!important;box-shadow:0 1px 4px rgba(185,28,28,.15)!important;animation:mgAlertaFlutuar 1.4s ease-in-out infinite!important}@keyframes mgAlertaFlutuar{0%,100%{border-color:#b91c1c;box-shadow:0 1px 4px rgba(185,28,28,.15)}50%{border-color:#ef4444;box-shadow:0 0 0 3px rgba(185,28,28,.22),0 0 18px rgba(239,68,68,.45)}}#mgOv.mg-cadastro .mg-erro-campo{border-color:#b91c1c!important;box-shadow:0 0 0 4px rgba(185,28,28,.18)!important}@keyframes mgSetaPiscar{0%,100%{opacity:1}50%{opacity:.15}}#mgOv.mg-cadastro #mgErroCadastro .mg-seta{position:relative!important;display:inline-block!important;width:30px!important;height:8px!important;background:#b91c1c!important;margin:0 24px 0 2px!important;vertical-align:middle!important;flex:none!important;animation:mgSetaPiscar 1s ease-in-out infinite!important}#mgOv.mg-cadastro #mgErroCadastro .mg-seta:after{content:''!important;position:absolute!important;right:-11px!important;top:50%!important;transform:translateY(-50%)!important;border-left:12px solid #b91c1c!important;border-top:8px solid transparent!important;border-bottom:8px solid transparent!important}</style><h2>CADASTRE A SUA EMPRESA PARA EFECTUAR AS VENDAS</h2><div id="mgErroCadastro" role="alert"></div><div style="font-size:11px;color:#d4af37;margin:0 0 10px;text-align:center">Toca e segura no campo para colar. Toca e segura numa palavra para copiar.</div>
 <div class="mg-fg" oninput="mgLimparErroCadastro()" onchange="mgLimparErroCadastro()">
 <input class="f" id="mgEmp" placeholder="NOME DA EMPRESA">
 <input class="f" id="mgAdm" placeholder="NOME DO ADMINISTRADOR (PROPRIETÁRIO)">
-<input class="f" id="mgTel" type="tel" inputmode="tel" placeholder="NÚMERO DE TELEFONE (ID)">
+<div class="mg-tel-validacao"><input class="f" id="mgTel" type="tel" inputmode="tel" placeholder="NÚMERO DE TELEFONE (ID)"><button type="button" id="mgValidarTelefoneBtn" onclick="mgValidarTelefoneCadastro()">VALIDAR</button></div>
 <input id="mgNif" placeholder="NIF (OPCIONAL)">
 <input id="mgWa" type="tel" inputmode="tel" placeholder="WHATSAPP">
 <input class="f" id="mgPw" type="password" placeholder="PALAVRA-PASSE">
@@ -17736,7 +17736,26 @@ function mgForm(next,back){ window.MG_BACK=back||''; const meses=MG_MESES.map((n
 <button class="mg-btn" onclick="mgRegistar('${next||''}','${back||''}')">CONCLUIR</button>
 <button type="button" class="voltar-fixo" onclick="deviceBack()">← VOLTAR</button>`, 'mg-cadastro mg-compact'); }
 function mgErroCadastro(msg,campo){ var a=document.getElementById('mgErroCadastro'); if(a){ a.innerHTML='<span class="mg-seta"></span>'+msg; a.style.display='block'; } document.querySelectorAll('#mgOv.mg-cadastro .mg-erro-campo').forEach(function(el){ el.classList.remove('mg-erro-campo'); }); if(campo){ var el=document.getElementById(campo); if(el){ el.classList.add('mg-erro-campo'); try{el.focus({preventScroll:true});}catch(e){ try{el.focus();}catch(x){} } } } if(a){ try{a.scrollIntoView({behavior:'auto',block:'center'});}catch(e){} setTimeout(function(){ try{a.scrollIntoView({behavior:'auto',block:'center'});}catch(e){} },120); } }
-function mgLimparErroCadastro(){ var a=document.getElementById('mgErroCadastro'); if(a){ a.style.display='none'; a.innerHTML=''; } document.querySelectorAll('#mgOv.mg-cadastro .mg-erro-campo').forEach(function(el){ el.classList.remove('mg-erro-campo'); }); }
+function mgLimparErroCadastro(){ var ti=document.getElementById('mgTel');if(ti&&window.__mgTelCadastroOk&&String(ti.value||'').replace(/\D/g,'')!==window.__mgTelCadastroOk)window.__mgTelCadastroOk=''; var a=document.getElementById('mgErroCadastro'); if(a){ a.style.display='none'; a.innerHTML=''; } document.querySelectorAll('#mgOv.mg-cadastro .mg-erro-campo').forEach(function(el){ el.classList.remove('mg-erro-campo'); }); }
+async function mgValidarTelefoneCadastro(){
+   var el=document.getElementById('mgTel'),tel=String(el&&el.value||'').replace(/\D/g,'');
+   if(!tel||tel.length<7||tel.length>15)return mgErroCadastro('Introduza um número de telefone válido.','mgTel');
+   if(window.__mgTelCadastroOk===tel)return aviso('Este número já foi confirmado por SMS.');
+   var b=window.AndroidQR||window.MutacaNative||window.Android;
+   if(!b||typeof b.startVoiceCall!=='function')return mgErroCadastro('A chamada nativa não está disponível. Actualize o APK.','mgTel');
+   var chamada='';
+   try{chamada=String(b.startVoiceCall(tel)||'')}catch(e){chamada='CALL_FAILED'}
+   if(chamada==='PERMISSION_REQUIRED')return mgErroCadastro('Autorize a permissão TELEFONE do Android e toque novamente em VALIDAR.','mgTel');
+   if(chamada!=='STARTED')return mgErroCadastro('Não foi possível iniciar a chamada. Verifique o SIM, saldo de voz e cobertura da operadora.','mgTel');
+   try{showToast('Chamada iniciada pela operadora. Termine-a manualmente; a confirmação final será feita pelo SMS.','info',6000)}catch(e){}
+   var fn=window.mcbConfirmarCodigoSms;
+   if(typeof fn!=='function')return mgErroCadastro('O módulo de confirmação SMS não está disponível.','mgTel');
+   return await fn({tel:tel,pais:'Angola',titulo:'VALIDAÇÃO DO TELEFONE',descricao:'Foi iniciada uma chamada normal pela operadora. Confirme também o número inserindo o código de 6 dígitos recebido por SMS.',finalidade:'cadastro_empresa',onOk:function(){
+     window.__mgTelCadastroOk=tel;
+     var btn=document.getElementById('mgValidarTelefoneBtn');if(btn){btn.textContent='APROVADO';btn.style.background='#15803d'}
+     try{showToast('Número aprovado com sucesso por confirmação SMS.','success',5000)}catch(e){}
+   }});
+ }
 async function mgRegistar(next,back){ const g=i=>document.getElementById(i).value.trim();
   const emp=g('mgEmp'),adm=g('mgAdm'),tel=g('mgTel').replace(/\D/g,''),pw=g('mgPw'),pw2=g('mgPw2'),gen=g('mgGen'),dia=+g('mgDia'),mes=+g('mgMes'),ano=+g('mgAno'),idade=g('mgIdade');
   if(!emp) return mgErroCadastro('Preencha o nome da empresa','mgEmp');
@@ -17749,13 +17768,7 @@ async function mgRegistar(next,back){ const g=i=>document.getElementById(i).valu
   if(tel.length<7||tel.length>15) return mgErroCadastro('Telefone inválido para a operadora do país','mgTel');
   if(pw!==pw2) return mgErroCadastro('Palavras-passe diferentes','mgPw2');
   if(!idade) return mgErroCadastro('Data de nascimento inválida','mgDia');
-  try{var _bs=[window.MutacaSIM,window.AndroidQR,window.MutacaNative,window.AndroidBridge,window.Android];
-  for(var _bi=0;_bi<_bs.length;_bi++){var _b=_bs[_bi];if(!_b)continue;
-   var _g=['getSimNumbers','getSimNumber','getSimPhoneNumber','getLine1Number'].find(function(n){return typeof _b[n]==='function'});
-   if(_g){var _sims=String(await _b[_g]()||'').split(/[^0-9+]+/).map(function(x){return x.replace(/\D/g,'')}).filter(Boolean);
-    if(_sims.length&&!_sims.some(function(s){return s===tel||s.slice(-9)===tel.slice(-9)}))
-     return mgErroCadastro('O número não é igual ao do cartão SIM inserido','mgTel');
-    break;}}}catch(e){}
+  if(window.__mgTelCadastroOk!==tel)return mgErroCadastro('Toque em VALIDAR e confirme o código recebido por SMS antes de concluir o cadastro.','mgTel');
   Object.assign(S.cfg,{loja:emp,adm:adm,id:tel,pw:pw,companyPhone:tel,nif:g('mgNif'),wa:g('mgWa'),tg:g('mgTg'),gmail:g('mgMail'),loc:g('mgLoc'),gen:gen,
     nasc:String(dia).padStart(2,'0')+'/'+String(mes).padStart(2,'0')+'/'+ano,idade:idade});
   mgDev(); mgSalvar();
