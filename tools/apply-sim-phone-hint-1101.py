@@ -8,8 +8,8 @@ root = Path(sys.argv[1]).resolve()
 # Identificar inequivocamente esta compilação.
 vp = root / "app/build.gradle"
 vs = vp.read_text(encoding="utf-8")
-vs, c1 = re.subn(r"versionCode\s+\d+", "versionCode 11001", vs, count=1)
-vs, c2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.10.1"', vs, count=1)
+vs, c1 = re.subn(r"versionCode\s+\d+", "versionCode 11002", vs, count=1)
+vs, c2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.10.2"', vs, count=1)
 assert c1 == 1 and c2 == 1, "Não foi possível actualizar a versão do APK"
 vp.write_text(vs, encoding="utf-8")
 
