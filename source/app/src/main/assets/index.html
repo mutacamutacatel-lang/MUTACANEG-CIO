@@ -390,11 +390,10 @@ const MASTER_ADMIN_ID='MUTACABIZ';
 const MASTER_ADMIN_PIN='';
 const SECURITY_ID='__SEGURANCA_REMOVIDA__';
 const SECURITY_PIN='';
-/* 03.1 — CONFIGURAÇÃO DE VERIFICAÇÃO DE TELEFONE POR SMS
-   Código de 6 dígitos. OFFLINE: ponte nativa do APK sendSms(numero,texto),
-   pelo SIM do aparelho. ONLINE: este endereço ligado a um backend/provedor
-   SMS (ou window.MCB_SMS_ENDPOINT / localStorage mcb_sms_endpoint).
-   O HTML sozinho não envia SMS sem ponte nativa ou serviço autorizado. */
+/* 03.1 — VALIDAÇÃO AUTOMÁTICA POR SMS
+   Código de 6 dígitos enviado pela ponte nativa MutacaSMS/SmsManager.
+   A aprovação exige receber o SMS neste próprio aparelho em SMS_RECEIVED.
+   Sem servidor, sem internet, sem chamada e sem leitura do número do SIM. */
 
 
 
@@ -26732,13 +26731,7 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
    return todasContas().some(function(a){return mesmaIdentidade(identidadeConta(a),idf)});
   }catch(e){return false}
  };
- /* ===== SMS6-INICIO: codigo de 6 digitos por SMS =====
-    Numero ja registado e recuperacao: so avanca com o codigo
-    recebido por SMS no numero real do proprietario.
-    OFFLINE: ponte nativa do APK sendSms(numero,texto), pelo SIM.
-    ONLINE: servidor SMS (MCB_SMS_ENDPOINT / mcb_sms_endpoint /
-    /api/send-verification). Sem nenhum dos dois, bloqueia e diz
-    porque: nunca finge envio nem mostra o codigo no ecra. */
+ /* ===== SMS6: confirmação automática local por SMS_RECEIVED ===== */
  /* Confirmações secundárias também usam recepção automática no próprio aparelho.
     Não existe campo para digitar o código nem envio por servidor. */
  async function confirmarCodigoSms(o){
