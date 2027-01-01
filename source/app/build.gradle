@@ -14,8 +14,8 @@ android {
         applicationId "com.mutacanegocio.app"
         minSdk 24
         targetSdk 34
-        versionCode 1716
-        versionName "1.7.16"
+        versionCode 1717
+        versionName "1.7.17"
     }
 
     signingConfigs {
