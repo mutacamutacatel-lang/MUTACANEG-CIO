@@ -1,36 +1,19 @@
-name: Compilar MUTACANEGOCIO 1.7.19
+name: Compilar MUTACANEGOCIO 1.7.19 Release
 
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/build-mutacanegocio.yml'
-      - 'tools/apply-mutacabiz-update.py'
-      - 'tools/apply-mutacabiz-image-local.py'
-      - 'tools/apply-mutacabiz-update-190.py'
-      - 'tools/apply-mutacabiz-update-110.py'
-      - 'tools/apply-sim-phone-hint-1101.py'
-      - 'source/app/src/main/assets/index.html'
-      - 'source/app/src/main/java/com/mutacanegocio/app/Bridge.kt'
-      - 'source/app/src/main/java/com/mutacanegocio/app/MainActivity.kt'
-      - 'source/app/src/main/java/com/mutacanegocio/app/MutacaSmsBridge.java'
-      - 'source/app/src/main/java/com/mutacanegocio/app/MutacaSmsReceiver.java'
-      - 'source/app/build.gradle'
-      - 'source/app/src/main/AndroidManifest.xml'
-      - 'tools/apply-mcb-device-fixes.py'
-      - 'MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip'
-      - 'tools/apply-mutacabiz-update.py'
-      - 'tools/apply-mutacabiz-image-local.py'
-      - 'tools/apply-mutacabiz-update-190.py'
-      - 'tools/apply-mutacabiz-update-110.py'
-      - 'tools/apply-mcb-device-fixes.py'
+      - 'source/**'
+      - 'tools/**'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  build-release:
     runs-on: ubuntu-latest
     steps:
       - name: Obter repositório
@@ -47,43 +30,35 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Preparar código-fonte independente do ZIP
+      - name: Validar e preparar chave de assinatura anterior
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "$GITHUB_WORKSPACE/source/settings.gradle" ]; then
-            PROJECT_DIR="$GITHUB_WORKSPACE/source"
-            echo "Código-fonte versionado encontrado: source/"
-          else
-            ZIP="MUTACANEGOCIO_x5f_1.7.9_x5f_GITHUB.zip"
-            test -s "$ZIP"
-            mkdir -p extracted
-            unzip -q "$ZIP" -d extracted
-            BUILD_FILE="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -1)"
-            if [ -z "$BUILD_FILE" ]; then
-              echo "::error::Não foi encontrado settings.gradle no código-fonte inicial."
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Falta configurar o GitHub Secret $name. A compilação Release foi interrompida para não gerar APK com outra assinatura."
               exit 1
             fi
-            ORIGINAL_DIR="$(dirname "$BUILD_FILE")"
-            mkdir -p source
-            cp -a "$ORIGINAL_DIR"/. source/
-            PROJECT_DIR="$GITHUB_WORKSPACE/source"
-            # Registar a árvore de código-fonte no repositório. As próximas
-            # compilações passam a usar source/ e deixam de depender do ZIP.
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add source
-            if ! git diff --cached --quiet; then
-              git commit -m "Versionar código-fonte Android do MUTACABIZ"
-              git push origin HEAD:main
-            fi
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          done
+          mkdir -p "$RUNNER_TEMP/android-signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/mutacanegocio-release.jks"
+          test -s "$RUNNER_TEMP/android-signing/mutacanegocio-release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/android-signing/mutacanegocio-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
-      - name: Verificar ficheiros nativos da validação SMS
+      - name: Verificar código nativo e validação SMS
         shell: bash
         run: |
           set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/source"
+          test -s "$PROJECT_DIR/settings.gradle"
           test -s "$PROJECT_DIR/app/src/main/java/com/mutacanegocio/app/MutacaSmsBridge.java"
           test -s "$PROJECT_DIR/app/src/main/java/com/mutacanegocio/app/MutacaSmsReceiver.java"
           grep -q 'MutacaSMS' "$PROJECT_DIR/app/src/main/java/com/mutacanegocio/app/MainActivity.kt"
@@ -92,52 +67,54 @@ jobs:
           grep -q 'SMS_RECEIVED' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           grep -q 'prepararRecepcaoSms' "$PROJECT_DIR/app/src/main/assets/index.html"
           grep -q '__mcbSmsRecebido' "$PROJECT_DIR/app/src/main/assets/index.html"
-          if grep -q 'validarNumeroPorChamada' "$PROJECT_DIR/app/src/main/assets/index.html"; then echo '::error::A validação por chamada ainda está no HTML.'; exit 1; fi
-          if grep -Eq 'CALL_PHONE|ANSWER_PHONE_CALLS' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"; then echo '::error::Permissões de chamada não devem existir.'; exit 1; fi
-
-      - name: Validar cliente de espelhamento
-        shell: bash
-        run: |
-          set -euo pipefail
-          node --check "$PROJECT_DIR/app/src/main/assets/mcb-relay.js"
-
-      - name: Compilar APK debug
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace :app:assembleDebug
-
-      - name: Localizar e validar APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)"
-          if [ -z "$APK" ]; then
-            echo "::error::Gradle terminou sem gerar APK debug."
+          if grep -q 'validarNumeroPorChamada' "$PROJECT_DIR/app/src/main/assets/index.html"; then
+            echo "::error::A validação por chamada ainda está no HTML."
             exit 1
           fi
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_debug.apk"
+          if grep -Eq 'CALL_PHONE|ANSWER_PHONE_CALLS' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"; then
+            echo "::error::Foram encontradas permissões de chamada que não fazem parte desta versão."
+            exit 1
+          fi
+          node --check "$PROJECT_DIR/app/src/main/assets/mcb-relay.js"
 
-      - name: Publicar APK debug
+      - name: Compilar APK Release assinado
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/source"
+          gradle --no-daemon --stacktrace :app:clean :app:assembleRelease
+
+      - name: Verificar assinatura e preparar APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$GITHUB_WORKSPACE/source/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_release.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_release.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_release.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_release.apk"
+
+      - name: Guardar APK Release como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.7.19-debug-apk
-          path: output/MUTACANEGOCIO_1.7.19_debug.apk
+          name: MUTACANEGOCIO-1.7.19-RELEASE
+          path: output/MUTACANEGOCIO_1.7.19_release.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
 
-      - name: Publicar APK Debug na página de Releases
+      - name: Publicar APK Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release create mutacanegocio-1.7.19-debug output/MUTACANEGOCIO_1.7.19_debug.apk \
+          gh release create mutacanegocio-1.7.19-release output/MUTACANEGOCIO_1.7.19_release.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "MUTACANEGOCIO 1.7.19 Debug" \
-            --notes "APK Debug com validação automática por SMS, recepção SMS_RECEIVED e confirmação local de código de 6 dígitos." \
+            --title "MUTACANEGOCIO 1.7.19 Release assinada" \
+            --notes "Release assinada com a chave de continuidade. applicationId: com.mutacanegocio.app." \
             --latest
