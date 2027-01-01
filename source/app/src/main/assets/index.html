@@ -17741,21 +17741,32 @@ async function mgValidarTelefoneCadastro(){
    var el=document.getElementById('mgTel'),tel=String(el&&el.value||'').replace(/\D/g,'');
    if(!tel||tel.length<7||tel.length>15)return mgErroCadastro('Introduza um número de telefone válido.','mgTel');
    if(window.__mgTelCadastroOk===tel)return aviso('Este número já foi confirmado por SMS.');
+   var fn=window.mcbConfirmarCodigoSms;
+   if(typeof fn!=='function')return mgErroCadastro('O módulo de confirmação SMS não está disponível.','mgTel');
    var b=window.AndroidQR||window.MutacaNative||window.Android;
    if(!b||typeof b.startVoiceCall!=='function')return mgErroCadastro('A chamada nativa não está disponível. Actualize o APK.','mgTel');
    var chamada='';
    try{chamada=String(b.startVoiceCall(tel)||'')}catch(e){chamada='CALL_FAILED'}
-   if(chamada==='PERMISSION_REQUIRED')return mgErroCadastro('Autorize a permissão TELEFONE do Android e toque novamente em VALIDAR.','mgTel');
-   if(chamada!=='STARTED')return mgErroCadastro('Não foi possível iniciar a chamada. Verifique o SIM, saldo de voz e cobertura da operadora.','mgTel');
-   try{showToast('Chamada iniciada pela operadora. Termine-a manualmente; a confirmação final será feita pelo SMS.','info',6000)}catch(e){}
-   var fn=window.mcbConfirmarCodigoSms;
-   if(typeof fn!=='function')return mgErroCadastro('O módulo de confirmação SMS não está disponível.','mgTel');
-   return await fn({tel:tel,pais:'Angola',titulo:'VALIDAÇÃO DO TELEFONE',descricao:'Foi iniciada uma chamada normal pela operadora. Confirme também o número inserindo o código de 6 dígitos recebido por SMS.',finalidade:'cadastro_empresa',onOk:function(){
+   if(chamada==='SIM_PERMISSION_REQUIRED')return mgErroCadastro('Autorize o estado do cartão SIM nas permissões do Android e toque novamente em VALIDAR.','mgTel');
+   if(chamada==='NO_SIM')return mgErroCadastro('Nenhum cartão SIM activo foi detectado. Insira ou active um SIM antes de validar.','mgTel');
+   if(chamada==='NO_COVERAGE')return mgErroCadastro('Sem cobertura de rede móvel. Verifique as duas operadoras e tente novamente.','mgTel');
+   if(chamada==='CALL_BUSY')return mgErroCadastro('Existe outra chamada em curso. Termine-a e tente novamente.','mgTel');
+   if(chamada==='PERMISSION_REQUIRED')return mgErroCadastro('Autorize a permissão de chamadas do Android e toque novamente em VALIDAR.','mgTel');
+   if(chamada!=='STARTED')return mgErroCadastro('A operadora não permitiu iniciar a chamada. Verifique o SIM, saldo de voz e cobertura.','mgTel');
+   window.__mcbCallAutoEndOk=null;
+   try{showToast('A chamada será terminada automaticamente após 2 segundos. Não precisa atender.','info',3500)}catch(e){}
+   await new Promise(function(resolve){setTimeout(resolve,2300)});
+   if(window.__mcbCallAutoEndOk===false){
+     try{showToast('Este Android não autorizou o encerramento automático. Termine a chamada manualmente; a validação SMS continuará.','warning',6000)}catch(e){}
+   }
+   return await fn({tel:tel,pais:'Angola',titulo:'VALIDAÇÃO DO TELEFONE',descricao:'A chamada de verificação foi iniciada pela operadora. Confirme a titularidade inserindo o código de 6 dígitos recebido por SMS.',finalidade:'cadastro_empresa',onOk:function(){
      window.__mgTelCadastroOk=tel;
      var btn=document.getElementById('mgValidarTelefoneBtn');if(btn){btn.textContent='APROVADO';btn.style.background='#15803d'}
-     try{showToast('Número aprovado com sucesso por confirmação SMS.','success',5000)}catch(e){}
+     try{showToast('Número aprovado com sucesso.','success',5000)}catch(e){}
    }});
  }
+window.__mcbCallAutoEndResult=function(ok){window.__mcbCallAutoEndOk=!!ok;};
+
 async function mgRegistar(next,back){ const g=i=>document.getElementById(i).value.trim();
   const emp=g('mgEmp'),adm=g('mgAdm'),tel=g('mgTel').replace(/\D/g,''),pw=g('mgPw'),pw2=g('mgPw2'),gen=g('mgGen'),dia=+g('mgDia'),mes=+g('mgMes'),ano=+g('mgAno'),idade=g('mgIdade');
   if(!emp) return mgErroCadastro('Preencha o nome da empresa','mgEmp');
