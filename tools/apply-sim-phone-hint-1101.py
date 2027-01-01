@@ -8,8 +8,8 @@ root = Path(sys.argv[1]).resolve()
 # Identificar inequivocamente esta compilação.
 vp = root / "app/build.gradle"
 vs = vp.read_text(encoding="utf-8")
-vs, c1 = re.subn(r"versionCode\s+\d+", "versionCode 11002", vs, count=1)
-vs, c2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.10.2"', vs, count=1)
+vs, c1 = re.subn(r"versionCode\s+\d+", "versionCode 11003", vs, count=1)
+vs, c2 = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.10.3"', vs, count=1)
 assert c1 == 1 and c2 == 1, "Não foi possível actualizar a versão do APK"
 vp.write_text(vs, encoding="utf-8")
 
@@ -327,3 +327,151 @@ new_block = r'''<!-- MUTACABIZ: leitura SIM + Phone Number Hint oficial + cache 
 s = s[:start] + new_block + s[end:]
 write(p, s)
 print("Phone Number Hint, diagnóstico SIM, botão de leitura e cache local por operadora aplicados.")
+
+
+# MUTACANEGOCIO 1.10.3 — chamada curta com encerramento automático e validação de rede.
+# A confirmação de propriedade continua a depender do código SMS recebido.
+p = "app/src/main/java/com/mutacanegocio/app/MainActivity.kt"
+s = read(p)
+for imp, anchor in [
+    ("import android.telecom.TelecomManager\n", "import android.os.Bundle\n"),
+    ("import android.os.Handler\n", "import android.os.Bundle\n"),
+    ("import android.os.Looper\n", "import android.os.Bundle\n"),
+    ("import android.telephony.ServiceState\n", "import android.telecom.TelecomManager\n"),
+    ("import android.telephony.SubscriptionManager\n", "import android.telephony.ServiceState\n"),
+    ("import android.telephony.TelephonyManager\n", "import android.telephony.SubscriptionManager\n")
+]:
+    if imp.strip() not in s:
+        assert anchor in s, "Import Android não encontrado: " + anchor.strip()
+        s = s.replace(anchor, anchor + imp, 1)
+
+old_call = '''    /** Inicia uma chamada celular normal; o Android apresenta a interface nativa. */
+    fun iniciarChamada(numero: String): String {
+        val digits = numero.filter { it.isDigit() }
+        if (digits.length !in 7..15) return "INVALID_NUMBER"
+        val tel = when {
+            numero.trim().startsWith("+") -> "+$digits"
+            digits.length == 9 -> "+244$digits"
+            digits.startsWith("244") -> "+$digits"
+            else -> "+$digits"
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
+            != PackageManager.PERMISSION_GRANTED) {
+            pedirPermissoes(arrayOf(Manifest.permission.CALL_PHONE), COD_CALL)
+            return "PERMISSION_REQUIRED"
+        }
+        return try {
+            runOnUiThread {
+                startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(tel))))
+            }
+            "STARTED"
+        } catch (e: Throwable) { "CALL_FAILED" }
+    }'''
+new_call = '''    /** Chamada normal da operadora; tenta terminar automaticamente após 2 segundos. */
+    fun iniciarChamada(numero: String): String {
+        val digits = numero.filter { it.isDigit() }
+        if (digits.length !in 7..15) return "INVALID_NUMBER"
+        val tel = when {
+            numero.trim().startsWith("+") -> "+$digits"
+            digits.length == 9 -> "+244$digits"
+            digits.startsWith("244") -> "+$digits"
+            else -> "+$digits"
+        }
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
+            != PackageManager.PERMISSION_GRANTED) {
+            pedirPermissoes(arrayOf(Manifest.permission.READ_PHONE_STATE), COD_SIM)
+            return "SIM_PERMISSION_REQUIRED"
+        }
+
+        val subscriptions = try {
+            @Suppress("MissingPermission")
+            getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty()
+        } catch (_: Throwable) { emptyList() }
+        if (subscriptions.isEmpty()) return "NO_SIM"
+
+        val hasCoverage = try {
+            subscriptions.any { info ->
+                val tm = getSystemService(TelephonyManager::class.java)
+                    ?.createForSubscriptionId(info.subscriptionId)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val state = tm?.serviceState?.state
+                    state == ServiceState.STATE_IN_SERVICE ||
+                        (state == null && tm?.simState == TelephonyManager.SIM_STATE_READY)
+                } else {
+                    tm?.simState == TelephonyManager.SIM_STATE_READY
+                }
+            }
+        } catch (_: Throwable) { false }
+        if (!hasCoverage) return "NO_COVERAGE"
+
+        val telecom = getSystemService(TelecomManager::class.java)
+        if (try { telecom?.isInCall == true } catch (_: Throwable) { false }) return "CALL_BUSY"
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
+            != PackageManager.PERMISSION_GRANTED) {
+            pedirPermissoes(arrayOf(Manifest.permission.CALL_PHONE), COD_CALL)
+            return "PERMISSION_REQUIRED"
+        }
+
+        return try {
+            startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(tel))))
+            Handler(Looper.getMainLooper()).postDelayed({
+                val terminou = try {
+                    val gestor = getSystemService(TelecomManager::class.java)
+                    if (gestor?.isInCall == true) gestor.endCall() else true
+                } catch (_: Throwable) { false }
+                js("try{window.__mcbCallAutoEndResult&&window.__mcbCallAutoEndResult(" +
+                    terminou.toString() + ")}catch(e){}")
+            }, 2000L)
+            "STARTED"
+        } catch (_: SecurityException) { "PERMISSION_REQUIRED" }
+          catch (_: Throwable) { "CALL_FAILED" }
+    }'''
+if old_call in s:
+    s = s.replace(old_call, new_call, 1)
+elif "Chamada normal da operadora; tenta terminar automaticamente após 2 segundos." not in s:
+    raise SystemExit("Função iniciarChamada não encontrada; actualização cancelada.")
+write(p, s)
+
+# Actualizar o fluxo do botão VALIDAR sem redesenhar o formulário.
+p = "app/src/main/assets/index.html"
+s = read(p)
+pattern = re.compile(r"async function mgValidarTelefoneCadastro\(\)\{.*?\n \}\n(?=async function mgRegistar)", re.S)
+new_js = r'''async function mgValidarTelefoneCadastro(){
+   var el=document.getElementById('mgTel'),tel=String(el&&el.value||'').replace(/\D/g,'');
+   if(!tel||tel.length<7||tel.length>15)return mgErroCadastro('Introduza um número de telefone válido.','mgTel');
+   if(window.__mgTelCadastroOk===tel)return aviso('Este número já foi confirmado por SMS.');
+   var fn=window.mcbConfirmarCodigoSms;
+   if(typeof fn!=='function')return mgErroCadastro('O módulo de confirmação SMS não está disponível.','mgTel');
+   var b=window.AndroidQR||window.MutacaNative||window.Android;
+   if(!b||typeof b.startVoiceCall!=='function')return mgErroCadastro('A chamada nativa não está disponível. Actualize o APK.','mgTel');
+   var chamada='';
+   try{chamada=String(b.startVoiceCall(tel)||'')}catch(e){chamada='CALL_FAILED'}
+   if(chamada==='SIM_PERMISSION_REQUIRED')return mgErroCadastro('Autorize o estado do cartão SIM nas permissões do Android e toque novamente em VALIDAR.','mgTel');
+   if(chamada==='NO_SIM')return mgErroCadastro('Nenhum cartão SIM activo foi detectado. Insira ou active um SIM antes de validar.','mgTel');
+   if(chamada==='NO_COVERAGE')return mgErroCadastro('Sem cobertura de rede móvel. Verifique as duas operadoras e tente novamente.','mgTel');
+   if(chamada==='CALL_BUSY')return mgErroCadastro('Existe outra chamada em curso. Termine-a e tente novamente.','mgTel');
+   if(chamada==='PERMISSION_REQUIRED')return mgErroCadastro('Autorize a permissão de chamadas do Android e toque novamente em VALIDAR.','mgTel');
+   if(chamada!=='STARTED')return mgErroCadastro('A operadora não permitiu iniciar a chamada. Verifique o SIM, saldo de voz e cobertura.','mgTel');
+   window.__mcbCallAutoEndOk=null;
+   try{showToast('A chamada será terminada automaticamente após 2 segundos. Não precisa atender.','info',3500)}catch(e){}
+   await new Promise(function(resolve){setTimeout(resolve,2300)});
+   if(window.__mcbCallAutoEndOk===false){
+     try{showToast('Este Android não autorizou o encerramento automático. Termine a chamada manualmente; a validação SMS continuará.','warning',6000)}catch(e){}
+   }
+   return await fn({tel:tel,pais:'Angola',titulo:'VALIDAÇÃO DO TELEFONE',descricao:'A chamada de verificação foi iniciada pela operadora. Confirme a titularidade inserindo o código de 6 dígitos recebido por SMS.',finalidade:'cadastro_empresa',onOk:function(){
+     window.__mgTelCadastroOk=tel;
+     var btn=document.getElementById('mgValidarTelefoneBtn');if(btn){btn.textContent='APROVADO';btn.style.background='#15803d'}
+     try{showToast('Número aprovado com sucesso.','success',5000)}catch(e){}
+   }});
+ }
+window.__mcbCallAutoEndResult=function(ok){window.__mcbCallAutoEndOk=!!ok;};
+'''
+const m=s.match(pattern);
+if(m){s=s.replace(pattern,new_js,1);}
+else if(!s.includes("window.__mcbCallAutoEndResult=function(ok)")) {
+  throw new Error("Função mgValidarTelefoneCadastro não encontrada; index não foi alterado.");
+}
+write(p, s)
+print("MUTACANEGOCIO 1.10.3: verificação SIM/cobertura, chamada curta, SMS OTP e bloqueio do cadastro actualizados.")
