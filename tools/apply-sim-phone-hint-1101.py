@@ -468,10 +468,10 @@ new_js = r'''async function mgValidarTelefoneCadastro(){
  }
 window.__mcbCallAutoEndResult=function(ok){window.__mcbCallAutoEndOk=!!ok;};
 '''
-const m=s.match(pattern);
-if(m){s=s.replace(pattern,new_js,1);}
-else if(!s.includes("window.__mcbCallAutoEndResult=function(ok)")) {
-  throw new Error("Função mgValidarTelefoneCadastro não encontrada; index não foi alterado.");
-}
+m = pattern.search(s)
+if m:
+    s = pattern.sub(lambda _: new_js, s, count=1)
+elif "window.__mcbCallAutoEndResult=function(ok)" not in s:
+    raise SystemExit("Função mgValidarTelefoneCadastro não encontrada; index não foi alterado.")
 write(p, s)
 print("MUTACANEGOCIO 1.10.3: verificação SIM/cobertura, chamada curta, SMS OTP e bloqueio do cadastro actualizados.")
