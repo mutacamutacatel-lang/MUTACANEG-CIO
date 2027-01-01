@@ -1092,7 +1092,7 @@ async function submitVendor(f){
   if(window.__mcbIdentidadeIgual&&window.__mcbIdentidadeIgual(f)){showToast(T('DUPLICATE'),'error');return}
   const info=countryInfo(f.pais.value);const foto=await readFile(f.foto.files[0]);
   const account={id:'acc_'+Date.now(),tipo:'SELLER',vendedor:f.nome.value.trim(),tipoEstabelecimento:f.tipoEstabelecimento.value.trim(),bancada:f.bancada.value,pais:f.pais.value,codigoPais:info?.[1]||'',provincia:f.provincia.value.trim(),municipio:f.municipio.value.trim(),comuna:f.comuna.value.trim(),bairro:f.bairro.value.trim(),rua:f.rua.value.trim(),telefone,whatsapp:f.whatsapp.value.trim(),gmail:f.gmail.value.trim(),password:f.password.value,pin:f.pin.value,foto,estado:'pendente',telefoneVerificado:false};
-  requestPhoneVerification(telefone,'SELLER',()=>{account.telefoneVerificado=true;account.dataCadastro=account.dataCadastro||new Date().toISOString();S.accounts.push(account);saveState();closeModal();renderApp();showToast(mcb2PendingMsg(),'success',5200)});
+  requestPhoneVerification(telefone,'SELLER',()=>{account.telefoneVerificado=true;account.dataCadastro=account.dataCadastro||new Date().toISOString();S.accounts.push(account);saveState();closeModal();renderApp();showToast(mcb2PendingMsg(),'success',5200)},info?.[1]||'+244');
 }
 
 function openDeliveryCenterForm(){openModal(T('DELIVERY_REG'),`<form onsubmit="submitDeliveryCenter(this);return false;">
@@ -1110,7 +1110,7 @@ async function submitDeliveryCenter(f){
   if(window.__mcbIdentidadeIgual&&window.__mcbIdentidadeIgual(f)){showToast(T('DUPLICATE'),'error');return}
   const imgs=Array.from(f.imagens.files).slice(0,4);
   const center={id:'center_'+Date.now(),representante:f.representante.value.trim(),nomeCentro:f.nomeCentro.value.trim(),telefone,tipoCentro:f.tipoCentro.value,nacionalidade:f.nacionalidade.value,provincia:f.provincia.value.trim(),municipio:f.municipio.value.trim(),comuna:f.comuna.value.trim(),bairro:f.bairro.value.trim(),imagens:await Promise.all(imgs.map(readFile)),fotoRepresentante:await readFile(f.fotoRepresentante.files[0]),meiosTransporte:f.meiosTransporte.value.trim(),quantidades:f.quantidades.value,estado:'pendente',documentosPrivados:true,telefoneVerificado:false};
-  requestPhoneVerification(telefone,'DELIVERY_CENTER',()=>{center.telefoneVerificado=true;S.deliveryCenters.push(center);saveState();closeModal();showToast(T('CENTER_SENT'),'success')});
+  requestPhoneVerification(telefone,'DELIVERY_CENTER',()=>{center.telefoneVerificado=true;S.deliveryCenters.push(center);saveState();closeModal();showToast(T('CENTER_SENT'),'success')},countryInfo(f.nacionalidade.value)?.[1]||'+244');
 }
 function roleRegistrationTitle(tipo){return ({PROFESSIONAL:T('PROF_REG'),CLIENT:T('CLIENT_REG'),DRIVER:T('DRIVER_REG'),MOTOTAXI:T('MOTOTAXI_REG'),DRIVER_DELIVERY:T('DRIVER_DELIVERY_REG'),MOTOTAXI_DELIVERY:T('MOTOTAXI_DELIVERY_REG')})[tipo]||T('CREATE_ACCOUNT')}
 function openSimpleAccountForm(tipo){
@@ -1193,7 +1193,7 @@ async function submitVehicleAccount(f,t){
     password:f.password.value,tipoVeiculo:f.tipoVeiculo.value,chapaMatricula:f.chapaMatricula.value.trim(),corVeiculo:f.corVeiculo.value.trim(),marcaVeiculo:f.marcaVeiculo.value.trim(),
     bi,imagemVeiculo,fotoPasse1,fotoPasse2,fotoPasse3,paragemParque:f.paragemParque.value.trim(),horasTrabalho:f.horasTrabalho.value.trim(),diasTrabalho:f.diasTrabalho.value.trim(),
     estado:'pendente',documentosPrivados:true,dataCadastro:new Date().toISOString()};
-  requestPhoneVerification(telefone,t,()=>{account.telefoneVerificado=true;S.accounts.push(account);saveState();closeModal();showToast(T('SAVED'),'success')});
+  requestPhoneVerification(telefone,t,()=>{account.telefoneVerificado=true;S.accounts.push(account);saveState();closeModal();showToast(T('SAVED'),'success')},info?.[1]||'+244');
 }
 async function submitSimpleAccount(f,t){
   if(f.password.value!==f.password2.value){showToast(T('MISMATCH'),'error');return}
@@ -1205,7 +1205,7 @@ async function submitSimpleAccount(f,t){
   const foto=await readFile(f.foto.files[0]);
   const account={id:'acc_'+Date.now(),tipo:t,nome:f.nome.value.trim(),pais:f.pais.value,codigoPais:info?.[1]||'',provincia:f.provincia.value.trim(),municipio:f.municipio.value.trim(),comuna:f.comuna.value.trim(),bairro:f.bairro.value.trim(),rua:f.rua.value.trim(),telefone,whatsapp:f.whatsapp.value.trim(),gmail:f.gmail.value.trim(),password:f.password.value,pin:f.pin.value,foto,estado:'pendente',telefoneVerificado:false,dataCadastro:new Date().toISOString()};
   if(t==='PROFESSIONAL'){account.profissao=f.profissao.value;account.localTrabalho=f.localTrabalho.value}
-  requestPhoneVerification(telefone,t,()=>{account.telefoneVerificado=true;S.accounts.push(account);saveState();closeModal();renderApp();showToast(mcb2PendingMsg(),'success',5200)});
+  requestPhoneVerification(telefone,t,()=>{account.telefoneVerificado=true;S.accounts.push(account);saveState();closeModal();renderApp();showToast(mcb2PendingMsg(),'success',5200)},info?.[1]||'+244');
 }
 
 /* 09.5 — FORMULÁRIO DE ADIÇÃO DE LINKS */
@@ -1297,16 +1297,68 @@ async function sendVerificationCode(phone,purpose,code){
     return r.ok;
   }catch(e){return false}
 }
-async function requestPhoneVerification(phone,purpose,onVerified){
-  const normalized=String(phone||'').trim();
-  if(!normalized){showToast(T('PHONE_REQUIRED'),'error');return}
-  const code=generateVerificationCode();
-  const sent=await sendVerificationCode(normalized,purpose,code);
-  /* Sem serviço de SMS disponível (app local/offline), o cadastro novo prossegue sem código. */
-  if(!sent){if(typeof onVerified==='function')onVerified();return}
-  verificationSession={phone:normalized,code:code,purpose:purpose,onVerified:onVerified,tentativas:0,expires:Date.now()+10*60*1000};
-  const html=`<div class="country-hint">${esc(T('VERIFY_TEXT'))}</div><p><b>${esc(normalized)}</b></p><div class="form-field"><label>${esc(T('VERIFY_CODE'))} *</label><input id="verificationCodeInput" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required></div><button class="btn-block btn-green" onclick="confirmPhoneVerification()">${esc(T('VERIFY'))}</button>`;
-  openModal(T('VERIFY_TITLE'),html);showToast(T('CODE_SENT'),'success');
+var mcbSmsCadastroSessao=null,mcbSmsCadastroOverlay=null,mcbSmsPermResolve=null;
+function mcbSmsNumeroInternacional(phone,countryCode){
+  var raw=String(phone||'').trim(),digits=raw.replace(/\\D/g,'');
+  if(raw.charAt(0)==='+')return '+'+digits;
+  var cc=String(countryCode||'').replace(/\\D/g,'');
+  if(!cc&&digits.length===9)cc='244';
+  if(cc&&digits.indexOf(cc)!==0)digits=cc+digits;
+  return '+'+digits;
+}
+function mcbSmsMostrarEspera(){
+  if(mcbSmsCadastroOverlay)return;
+  var o=document.createElement('div');o.id='mcbSmsCadastroEspera';
+  o.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+  o.innerHTML='<div style="background:#fff;color:#111;border-radius:12px;padding:22px 20px;min-width:220px;max-width:300px;text-align:center;font:700 14px Arial,sans-serif"><div style="width:34px;height:34px;border:4px solid #ddd;border-top-color:#2980b9;border-radius:50%;margin:0 auto 14px;animation:mcbSmsCadastroSpin .8s linear infinite"></div><div>A VALIDAR NÚMERO POR SMS…</div><div style="font-size:11px;font-weight:500;margin-top:7px;color:#555">Aguarde a confirmação automática.</div></div>';
+  if(!document.getElementById('mcbSmsCadastroSpinStyle')){var st=document.createElement('style');st.id='mcbSmsCadastroSpinStyle';st.textContent='@keyframes mcbSmsCadastroSpin{to{transform:rotate(360deg)}}';document.head.appendChild(st)}
+  document.body.appendChild(o);mcbSmsCadastroOverlay=o;
+}
+function mcbSmsEsconderEspera(){if(mcbSmsCadastroOverlay){mcbSmsCadastroOverlay.remove();mcbSmsCadastroOverlay=null}}
+window.__mcbSmsPermissionResult=function(ok){if(mcbSmsPermResolve){var r=mcbSmsPermResolve;mcbSmsPermResolve=null;r(!!ok)}};
+window.__mcbSmsRecebido=function(texto,remetente){
+  try{
+    var s=mcbSmsCadastroSessao,body=String(texto||'');
+    if(s&&!s.finalizada){
+      var m=body.match(/(?:MUTACA(?:-BIZ)?\\s*(?:CODIGO|CÓDIGO)?\\s*[:#-]?\\s*)(\\d{6})/i)||body.match(/\\b(\\d{6})\\b/);
+      if(m&&m[1]===s.codigo){s.recebido=true;if(s.resolve)s.resolve(true)}
+    }
+  }catch(e){}
+  try{var fr=document.getElementById('mutacasellFrame'),w=fr&&fr.contentWindow;if(w&&typeof w.__mcbSmsRecebido==='function')w.__mcbSmsRecebido(texto,remetente)}catch(e){}
+};
+async function requestPhoneVerification(phone,purpose,onVerified,countryCode){
+  var normalized=mcbSmsNumeroInternacional(phone,countryCode);
+  if(normalized.replace(/\\D/g,'').length<7||normalized.replace(/\\D/g,'').length>15){showToast('Número de telefone inválido.','error');return false}
+  var bridge=window.MutacaSMS;
+  if(!bridge||typeof bridge.prepararRecepcaoSms!=='function'||typeof bridge.sendSms!=='function'){showToast('A ponte SMS nativa não está disponível. Actualize o APK.','error');return false}
+  if(mcbSmsCadastroSessao){showToast('Já existe uma validação SMS em curso. Aguarde.','error');return false}
+  var codigo=generateVerificationCode(),sessao={codigo:codigo,recebido:false,finalizada:false,resolve:null,timer:null};
+  mcbSmsCadastroSessao=sessao;mcbSmsMostrarEspera();var inicio=Date.now();
+  try{
+    var preparado=false;try{preparado=!!bridge.prepararRecepcaoSms()}catch(e){}
+    if(!preparado){
+      preparado=await new Promise(function(resolve){
+        var done=false,remaining=Math.max(0,7000-(Date.now()-inicio));
+        var timer=setTimeout(function(){if(!done){done=true;mcbSmsPermResolve=null;resolve(false)}},remaining);
+        mcbSmsPermResolve=function(ok){if(done)return;done=true;clearTimeout(timer);resolve(!!ok)};
+      });
+    }
+    if(!preparado)throw new Error('SEM_PERMISSAO_SMS');
+    var mensagem='MUTACA-BIZ codigo de validacao: '+codigo+'. Nao partilhe este codigo.';
+    var enviado=false;try{enviado=!!bridge.sendSms(normalized,mensagem)}catch(e){}
+    if(!enviado)throw new Error('FALHA_ENVIO_SMS');
+    var restante=Math.max(0,7000-(Date.now()-inicio));
+    var recebido=await new Promise(function(resolve){sessao.resolve=resolve;if(sessao.recebido){resolve(true);return}sessao.timer=setTimeout(function(){resolve(false)},restante)});
+    var duracao=Date.now()-inicio;if(duracao<1000)await new Promise(function(resolve){setTimeout(resolve,1000-duracao)});
+    if(!recebido||!sessao.recebido)throw new Error('SMS_NAO_RECEBIDO');
+    if(typeof onVerified==='function')onVerified();
+    return true;
+  }catch(err){
+    var msg=err&&err.message==='SEM_PERMISSAO_SMS'?'Autorize as permissões de envio e recepção de SMS e tente novamente.':err&&err.message==='FALHA_ENVIO_SMS'?'Não foi possível enviar o SMS. Verifique saldo, cobertura e permissões.':'O SMS de confirmação não chegou a este aparelho em 7 segundos. O cadastro não foi concluído.';
+    showToast(msg,'error',5200);return false;
+  }finally{
+    sessao.finalizada=true;if(sessao.timer)clearTimeout(sessao.timer);mcbSmsCadastroSessao=null;mcbSmsEsconderEspera();
+  }
 }
 function confirmPhoneVerification(){
   if(!verificationSession)return;
