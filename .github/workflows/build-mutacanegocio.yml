@@ -111,14 +111,14 @@ jobs:
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.16_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.16_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.16_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
           name: MUTACANEGOCIO-1.7.16-debug-apk
-          path: output/MUTACANEGOCIO_1.10.3_debug.apk
+          path: output/MUTACANEGOCIO_1.7.16_debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -128,7 +128,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create mutacanegocio-1.7.16-debug output/MUTACANEGOCIO_1.10.3_debug.apk \
+          gh release create mutacanegocio-1.7.16-debug output/MUTACANEGOCIO_1.7.16_debug.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "MUTACANEGOCIO 1.7.16 Debug" \
             --notes "APK Debug com ponte nativa MutacaCall, validação por chamada e confirmação SMS de 6 dígitos." \
