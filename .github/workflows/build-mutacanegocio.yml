@@ -99,7 +99,7 @@ jobs:
           python3 tools/apply-mutacabiz-update-110.py "$PROJECT_DIR"
           python3 "$PROJECT_DIR/tools/check_contract.py"
 
-      - name: Aplicar leitura SIM e Phone Number Hint MUTACANEGOCIO 1.10.2
+      - name: Aplicar leitura SIM e Phone Number Hint MUTACANEGOCIO 1.10.3
         shell: bash
         run: |
           set -euo pipefail
@@ -128,15 +128,15 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.2_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.2_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.2_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.10.3_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.10.2-debug-apk
-          path: output/MUTACANEGOCIO_1.10.2_debug.apk
+          name: MUTACANEGOCIO-1.10.3-debug-apk
+          path: output/MUTACANEGOCIO_1.10.3_debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -146,8 +146,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create mutacanegocio-1.10.2-debug output/MUTACANEGOCIO_1.10.2_debug.apk \
+          gh release create mutacanegocio-1.10.3-debug output/MUTACANEGOCIO_1.10.3_debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "MUTACANEGOCIO 1.10.2 Debug" \
+            --title "MUTACANEGOCIO 1.10.3 Debug" \
             --notes "APK Debug com validação complementar por chamada celular e confirmação efectiva por SMS. A chamada usa a operadora; a aprovação exige o código SMS." \
             --latest
