@@ -1286,9 +1286,9 @@ async function submitOtherLink(f){
 function generateVerificationCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%1000000).padStart(6,'0')}
 var mcbSmsCadastroSessao=null,mcbSmsCadastroOverlay=null,mcbSmsPermResolve=null;
 function mcbSmsNumeroInternacional(phone,countryCode){
-  var raw=String(phone||'').trim(),digits=raw.replace(/\\D/g,'');
+  var raw=String(phone||'').trim(),digits=raw.replace(/\D/g,'');
   if(raw.charAt(0)==='+')return '+'+digits;
-  var cc=String(countryCode||'').replace(/\\D/g,'');
+  var cc=String(countryCode||'').replace(/\D/g,'');
   if(!cc&&digits.length===9)cc='244';
   if(cc&&digits.indexOf(cc)!==0)digits=cc+digits;
   return '+'+digits;
@@ -1310,7 +1310,7 @@ window.__mcbSmsRecebido=function(texto,remetente){
   try{
     var s=mcbSmsCadastroSessao,body=String(texto||'');
     if(s&&!s.finalizada){
-      var m=body.match(/(?:MUTACA(?:-BIZ)?\\s*(?:CODIGO|CÓDIGO)?\\s*[:#-]?\\s*)(\\d{6})/i)||body.match(/\\b(\\d{6})\\b/);
+      var m=body.match(/(?:MUTACA(?:-BIZ)?\s*(?:CODIGO|CÓDIGO)?\s*[:#-]?\s*)(\d{6})/i)||body.match(/\b(\d{6})\b/);
       if(m&&m[1]===s.codigo){s.recebido=true;if(s.resolve)s.resolve(true)}
     }
   }catch(e){}
@@ -1318,7 +1318,7 @@ window.__mcbSmsRecebido=function(texto,remetente){
 };
 async function requestPhoneVerification(phone,purpose,onVerified,countryCode){
   var normalized=mcbSmsNumeroInternacional(phone,countryCode);
-  if(normalized.replace(/\\D/g,'').length<7||normalized.replace(/\\D/g,'').length>15){showToast('Número de telefone inválido.','error');return false}
+  if(normalized.replace(/\D/g,'').length<7||normalized.replace(/\D/g,'').length>15){showToast('Número de telefone inválido.','error');return false}
   var bridge=window.MutacaSMS;
   if(!bridge||typeof bridge.prepararRecepcaoSms!=='function'||typeof bridge.sendSms!=='function'){showToast('A ponte SMS nativa não está disponível. Actualize o APK.','error');return false}
   if(mcbSmsCadastroSessao){showToast('Já existe uma validação SMS em curso. Aguarde.','error');return false}
