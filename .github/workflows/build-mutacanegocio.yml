@@ -1,4 +1,4 @@
-name: Compilar MUTACANEGOCIO 1.7.17
+name: Compilar MUTACANEGOCIO 1.7.18
 
 on:
   push:
@@ -114,15 +114,15 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.17_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.17_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.17_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.18_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.18_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.18_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.7.17-debug-apk
-          path: output/MUTACANEGOCIO_1.7.17_debug.apk
+          name: MUTACANEGOCIO-1.7.18-debug-apk
+          path: output/MUTACANEGOCIO_1.7.18_debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -132,8 +132,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create mutacanegocio-1.7.17-debug output/MUTACANEGOCIO_1.7.17_debug.apk \
+          gh release create mutacanegocio-1.7.18-debug output/MUTACANEGOCIO_1.7.18_debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "MUTACANEGOCIO 1.7.17 Debug" \
+            --title "MUTACANEGOCIO 1.7.18 Debug" \
             --notes "APK Debug com validação automática por SMS, recepção SMS_RECEIVED e confirmação local de código de 6 dígitos." \
             --latest
