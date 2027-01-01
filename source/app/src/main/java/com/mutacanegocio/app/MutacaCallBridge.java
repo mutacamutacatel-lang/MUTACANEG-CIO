@@ -101,8 +101,12 @@ public final class MutacaCallBridge {
         if (requestCode != REQ_CALL || finished) return;
         boolean granted = results.length > 0;
         for (int result : results) if (result != PackageManager.PERMISSION_GRANTED) granted = false;
-        if (granted) start(pendingNumber, pendingToken);
-        else finish(false, "SEM_PERMISSAO", false);
+        if (granted) {
+            String number = pendingNumber, token = pendingToken;
+            finished = true;
+            pendingNumber = null; pendingToken = null;
+            start(number, token);
+        } else finish(false, "SEM_PERMISSAO", false);
     }
 
     private void start(String raw, String token) {
