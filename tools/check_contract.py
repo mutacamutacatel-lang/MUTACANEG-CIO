@@ -44,7 +44,7 @@ required_sim = [
 ]
 required_mesh = ["P2P_CLUSTER", "startAdvertising", "startDiscovery", "Payload.fromStream"]
 required_manifest = [
-    "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "SEND_SMS", "RECEIVE_SMS", "SMS_RECEIVED",
+    "SEND_SMS", "RECEIVE_SMS", "SMS_RECEIVED",
     "BLUETOOTH_ADVERTISE", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN",
     "NEARBY_WIFI_DEVICES", "android.hardware.telephony",
 ]
