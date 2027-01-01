@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida o contrato Android/SIM/Mesh do projecto Kotlin antes da compilacao (1.7.14)."""
+"""Valida o contrato Android/SMS/SIM/Mesh do projecto Kotlin antes da compilacao (1.7.17)."""
 from pathlib import Path
 import sys
 
@@ -10,14 +10,16 @@ sim_path = root / "app/src/main/java/com/mutacanegocio/app/MutacaSimBridge.kt"
 mesh_path = root / "app/src/main/java/com/mutacanegocio/app/MeshManager.kt"
 manifest_path = root / "app/src/main/AndroidManifest.xml"
 index_path = root / "app/src/main/assets/index.html"
+sms_path = root / "app/src/main/java/com/mutacanegocio/app/MutacaSmsBridge.java"
+receiver_path = root / "app/src/main/java/com/mutacanegocio/app/MutacaSmsReceiver.java"
 
-files = [main_path, bridge_path, sim_path, mesh_path, manifest_path, index_path]
+files = [main_path, bridge_path, sim_path, mesh_path, manifest_path, index_path, sms_path, receiver_path]
 missing = [str(p) for p in files if not p.is_file()]
 if missing:
     print("Ficheiros obrigatorios em falta:", *missing, sep="\n")
     sys.exit(1)
 
-main, bridge, sim, mesh, manifest, index = [
+main, bridge, sim, mesh, manifest, index, sms, receiver = [
     p.read_text(encoding="utf-8", errors="ignore") for p in files
 ]
 
@@ -25,6 +27,8 @@ required_main = [
     "MutacaSimBridge.register(this, web)",
     "mutacaSimBridge?.onRequestPermissionsResult(requestCode, grantResults)",
     "web.addJavascriptInterface(bridge, \"AndroidQR\")",
+    "web.addJavascriptInterface(mutacaSmsBridge!!, \"MutacaSMS\")",
+    "mutacaSmsBridge?.onRequestPermissionsResult(requestCode, grantResults)",
 ]
 required_bridge = [
     "getContractVersion", "getBuildNumber", "getDeviceId", "getAppSignature",
@@ -40,11 +44,13 @@ required_sim = [
 ]
 required_mesh = ["P2P_CLUSTER", "startAdvertising", "startDiscovery", "Payload.fromStream"]
 required_manifest = [
-    "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "SEND_SMS",
+    "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "SEND_SMS", "RECEIVE_SMS", "SMS_RECEIVED",
     "BLUETOOTH_ADVERTISE", "BLUETOOTH_CONNECT", "BLUETOOTH_SCAN",
     "NEARBY_WIFI_DEVICES", "android.hardware.telephony",
 ]
-required_index = ["MutacaSIM", "getSimNumbers", "__mcbSimPronto"]
+required_index = ["MutacaSIM", "getSimNumbers", "__mcbSimPronto", "mcbAguardarSmsCadastro", "prepararRecepcaoSms", "__mcbSmsRecebido", "sendSms(", "7000"]
+required_sms = ["prepararRecepcaoSms", "sendSms", "entregarSmsRecebido", "RECEIVE_SMS", "SEND_SMS"]
+required_receiver = ["SMS_RECEIVED_ACTION", "getMessagesFromIntent", "MutacaSmsBridge.entregarSmsRecebido"]
 checks = [
     ("MainActivity.kt", main, required_main),
     ("Bridge.kt", bridge, required_bridge),
@@ -52,6 +58,8 @@ checks = [
     ("MeshManager.kt", mesh, required_mesh),
     ("AndroidManifest.xml", manifest, required_manifest),
     ("index.html", index, required_index),
+    ("MutacaSmsBridge.java", sms, required_sms),
+    ("MutacaSmsReceiver.java", receiver, required_receiver),
 ]
 errors = []
 for label, content, tokens in checks:
@@ -67,4 +75,4 @@ if errors:
     print("\n".join(errors))
     sys.exit(1)
 
-print("Contrato OK: ponte SIM independente, AndroidQR, Mesh Nearby, SMS, QR e ficheiros.")
+print("Contrato OK: validação automática SMS_RECEIVED, pontes SIM/AndroidQR, Mesh Nearby, QR e ficheiros.")
