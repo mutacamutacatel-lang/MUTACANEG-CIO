@@ -36,7 +36,6 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var backDispatchPending = false
     private var jsonPendente: Pair<String, String>? = null
     private var escolherFicheiro: ValueCallback<Array<Uri>>? = null
-    private var mutacaSimBridge: MutacaSimBridge? = null
     private var mutacaSmsBridge: MutacaSmsBridge? = null
 
     /** Executa JS na pagina, sempre na thread principal. */
@@ -123,7 +122,6 @@ class MainActivity : AppCompatActivity() {
 
         // A mesma ponte com todos os nomes que o index.html procura.
         web.addJavascriptInterface(bridge, "AndroidQR")
-        mutacaSimBridge = MutacaSimBridge.register(this, web)
         mutacaSmsBridge = MutacaSmsBridge(this, web)
         web.addJavascriptInterface(mutacaSmsBridge!!, "MutacaSMS")
         web.addJavascriptInterface(bridge, "MutacaNative")
@@ -270,7 +268,6 @@ class MainActivity : AppCompatActivity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        mutacaSimBridge?.onRequestPermissionsResult(requestCode, grantResults)
         mutacaSmsBridge?.onRequestPermissionsResult(requestCode, grantResults)
         val concedido = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
         if (requestCode == COD_CAMERA && concedido) iniciarScan()
@@ -324,13 +321,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         try { web.onResume() } catch (e: Throwable) {}
-        // Ao regressar das Definições, actualizar imediatamente o estado SIM.
-        try { mutacaSimBridge?.onHostResume() } catch (e: Throwable) {}
     }
 
     companion object {
         const val COD_SMS = 102
-        const val COD_SIM = 103
         const val COD_MESH = 104
         const val COD_CAMERA = 105
         const val COD_FICHEIRO = 106
