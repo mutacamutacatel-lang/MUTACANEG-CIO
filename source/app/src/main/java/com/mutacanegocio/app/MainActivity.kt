@@ -56,6 +56,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Inicia uma chamada celular normal; o Android apresenta a interface nativa. */
+    fun iniciarChamada(numero: String): String {
+        val digits = numero.filter { it.isDigit() }
+        if (digits.length !in 7..15) return "INVALID_NUMBER"
+        val tel = when {
+            numero.trim().startsWith("+") -> "+$digits"
+            digits.length == 9 -> "+244$digits"
+            digits.startsWith("244") -> "+$digits"
+            else -> "+$digits"
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
+            != PackageManager.PERMISSION_GRANTED) {
+            pedirPermissoes(arrayOf(Manifest.permission.CALL_PHONE), COD_CALL)
+            return "PERMISSION_REQUIRED"
+        }
+        return try {
+            runOnUiThread {
+                startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(tel))))
+            }
+            "STARTED"
+        } catch (e: Throwable) { "CALL_FAILED" }
+    }
+
     fun iniciarScan() {
         runOnUiThread {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
@@ -270,6 +293,10 @@ class MainActivity : AppCompatActivity() {
         mutacaSimBridge?.onRequestPermissionsResult(requestCode, grantResults)
         val concedido = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
         if (requestCode == COD_CAMERA && concedido) iniciarScan()
+        if (requestCode == COD_CALL) {
+            js(if (concedido) "try{window.__mcbCallPermissionResult&&window.__mcbCallPermissionResult(true)}catch(e){}"
+               else "try{window.__mcbCallPermissionResult&&window.__mcbCallPermissionResult(false)}catch(e){}")
+        }
     }
 
     @Deprecated("compatibilidade com IntentIntegrator e file chooser")
@@ -331,5 +358,6 @@ class MainActivity : AppCompatActivity() {
         const val COD_CAMERA = 105
         const val COD_FICHEIRO = 106
         const val COD_IMPORTAR = 107
+        const val COD_CALL = 109
     }
 }
