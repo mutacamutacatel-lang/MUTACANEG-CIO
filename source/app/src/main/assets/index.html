@@ -13908,9 +13908,7 @@ O manifesto JSON abaixo (id mutaca-build-manifest) lista as pontes nativas opcio
    "guardarMarcaSegura",
    "lerMarcaSegura",
    "getDeviceId",
-   "getSimNumber",
-   "getSimNumbers",
-   "getSimCountryIso",
+   ""getSimCountryIso",
    "getNetworkOperator",
    "getAppSignature",
    "sendSms"
@@ -18115,15 +18113,6 @@ async function recDo(){
     window.REC_N=(window.REC_N||0)+1; if(window.REC_N>=5){ window.REC_BLK=Date.now()+3e5; window.REC_N=0; }
     return alert('❌ Número de telefone ou data de nascimento não conferem com o cadastro.');
   }
-  /* se o APK le o SIM, o numero tem de ser o do cartao inserido */
-  try{
-    var bs=[window.MutacaSIM,window.AndroidQR,window.MutacaNative,window.AndroidBridge,window.Android],sims=[];
-    for(var bi=0;bi<bs.length;bi++){var b=bs[bi];if(!b)continue;
-      var g=['getSimNumbers','getSimNumber','getSimPhoneNumber','getLine1Number'].find(function(n){return typeof b[n]==='function'});
-      if(g){var r=await b[g]();sims=String(r||'').split(/[^0-9+]+/).map(function(x){return x.replace(/\D/g,'')}).filter(Boolean);break;}}
-    if(sims.length&&!sims.some(function(s){return s===meuTel||s.slice(-9)===meuTel.slice(-9)}))
-      return alert('❌ Recuperação negada: o número não é igual ao do cartão SIM inserido.');
-  }catch(e){}
   if(!p1) return alert('Escreva a nova palavra-passe.');
   if(p1!==p2) return alert('As palavras-passe não coincidem.');
   window.REC_N=0; c.pw=p1; try{ secCred('Palavra-passe recuperada com telefone e data de nascimento','ADMINISTRADOR',c.id,p1); }catch(x){} mgSalvar();
@@ -26743,46 +26732,6 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
    return todasContas().some(function(a){return mesmaIdentidade(identidadeConta(a),idf)});
   }catch(e){return false}
  };
- /* leitura dos numeros inseridos no dispositivo (SIM 1, SIM 2...) */
- function ponteSim(){var bs=[window.MutacaSIM,window.AndroidQR,window.MutacaNative,window.AndroidBridge,window.Android];
-  for(var i=0;i<bs.length;i++){var b=bs[i];if(!b)continue;
-   var g=['getSimNumbers','getSimNumber','getSimPhoneNumber','getLine1Number','simNumber']
-    .find(function(n){return typeof b[n]==='function'});
-   if(g)return{b:b,get:function(){return b[g]()}}}
-  return null}
- async function simNumeros(){
-  var B=ponteSim();if(!B)return null; /* sem ponte: navegador */
-  try{
-   var r=await B.get();
-   var lista=Array.isArray(r)?r:String(r||'').split(/[^0-9+]+/);
-   return lista.map(num).filter(Boolean);
-  }catch(e){return []}
- }
- function aviso(m){showToast(m,'error')}
- /* prova do proprietario de numero ja registado: codigo SMS de
-    6 digitos (confirmarCodigoSms). simIgual fica por compatibilidade. */
- async function simIgual(tel){
-  var sims=await simNumeros();
-  if(sims===null){aviso('Recusado: o APK não expõe a leitura dos números do cartão SIM (getSimNumbers). Sem isso não é possível provar que o número é do SIM deste aparelho.');return false}
-  var m=sims.find(function(s){return mesmoTel(s,tel)});
-  if(!m){aviso('Negado: o número não é igual ao de nenhum cartão SIM inserido.');return false}
-  return m;
- }
- /* cadastro novo: se o APK le o SIM, o numero tem de ser o real do SIM;
-    no navegador (sem leitura) o cadastro segue e fica por verificar */
- async function simConfere(tel){
-  var sims=await simNumeros();
-  if(sims===null||!sims.length)return 'sem-leitura';
-  var m=sims.find(function(s){return mesmoTel(s,tel)});
-  if(!m){aviso('O número não é igual ao de nenhum cartão SIM inserido. Use o número real do SIM.');return false}
-  return m;
- }
- async function simInfo(a){
-  try{var B=ponteSim();if(!B||!a)return;
-   if(typeof B.b.getSimCountryIso==='function')a.simPais=String(await B.b.getSimCountryIso()||'');
-   if(typeof B.b.getNetworkOperator==='function')a.simOperadora=String(await B.b.getNetworkOperator()||'');
-  }catch(e){}
- }
  /* ===== SMS6-INICIO: codigo de 6 digitos por SMS =====
     Numero ja registado e recuperacao: so avanca com o codigo
     recebido por SMS no numero real do proprietario.
@@ -26925,9 +26874,7 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
    if(fv(f,'nome')&&'vendedor' in a)a.vendedor=fv(f,'nome');
    if(f.password&&f.password.value)delete a._passVerifier;
    a.telefone=telNovo;a.deviceId=devId();a.telefoneVerificado=true;a.smsConfirmadoEm=new Date().toISOString();
-   var sims=await simNumeros();var sim=sims&&sims.find(function(x){return mesmoTel(x,telNovo)});
-   if(sim)a.simNumero=sim;
-   await simInfo(a);substituirIguais(a);
+   substituirIguais(a);
    a.dataAtualizacao=new Date().toISOString();saveState();closeModal();
    registarConta(a);showToast('Conta actualizada, dados mantidos.','success');
   }});
@@ -26965,7 +26912,7 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
    var a=todasContas().find(function(x){return mesmaIdentidade(identidadeConta(x),p.id)});
    if(!a)return;
    if(p.id.nascimento)a.dataNascimento=p.id.nascimento;
-   a.deviceId=devId();if(p.sim&&p.sim!=='sem-leitura')a.simNumero=p.sim;
+   a.deviceId=devId();
    if(p.smsConfirmado){a.telefoneVerificado=true;if(!a.smsConfirmadoEm)a.smsConfirmadoEm=new Date().toISOString()}
    if(p.contaIdServidor&&String(a.id)!==String(p.contaIdServidor)&&
       !todasContas().some(function(x){return x!==a&&String(x.id)===String(p.contaIdServidor)})){
@@ -27003,16 +26950,14 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
      descricao:servidor?'Este número já está registado no servidor. Confirme o código SMS para provar que é o proprietário e manter os dados da conta.':'Este número já está registado. Confirme o código SMS para provar que é o proprietário do número.',
      onOk:async function(){
       marcarSmsConfirmado(tel);
-      var sims=await simNumeros();var sim=sims&&sims.find(function(x){return mesmoTel(x,tel)});
       localStorage.setItem('mcb_cadastro_pendente_v38',
-       JSON.stringify({id:idf,sim:sim||'',smsConfirmado:true,contaIdServidor:det&&det.contaId?String(det.contaId):'',ts:Date.now()}));
+       JSON.stringify({id:idf,smsConfirmado:true,contaIdServidor:det&&det.contaId?String(det.contaId):'',ts:Date.now()}));
       var r2=o.apply(self,args);setTimeout(aplicarPendente,400);setTimeout(aplicarPendente,1600);return r2;
      }});
     return;
    }
-   var sim=await simConfere(tel);if(!sim)return;
    localStorage.setItem('mcb_cadastro_pendente_v38',
-    JSON.stringify({id:idf,sim:sim,ts:Date.now()}));
+    JSON.stringify({id:idf,ts:Date.now()}));
    var r=o.apply(self,args);setTimeout(aplicarPendente,400);return r;
   };
   w.__mcbSim=1;window[n]=w;
@@ -27108,8 +27053,7 @@ html body .mcbv-home .mcbv-gt p{order:4;flex:0 0 100%}
     var nasc=document.getElementById('md_nascimento');
     var a=(S.accounts||[]).find(function(x){return String(x.id)===String(u.id)})||u;
     if(nasc&&nasc.value)a.dataNascimento=nasc.value;
-    if(telNovo)a.simNumero=telNovo;
-    await simInfo(a);saveState();registarConta(a);
+    saveState();registarConta(a);
    }catch(e){}
    return r;
   };
@@ -27361,103 +27305,6 @@ try{
  try{var st=document.createElement('style');st.textContent='.mcbv-rgps,[data-action*="gps" i],.gps-button,.gps-btn,#gpsButton,#gps-button{display:none!important}';document.head.appendChild(st)}catch(e){}
 </script>
 
-<!-- MUTACABIZ: autorização SIM explícita, recuperável e sem pedidos repetidos -->
-<script>
-(function(){
-  var mcbAutoAsked=false;
-  function mcbBridge(){return window.MutacaSIM||null}
-  function mcbPermissionStatus(){
-    try{var b=mcbBridge();return b&&b.getSimPermissionStatus?String(b.getSimPermissionStatus()):'UNAVAILABLE'}
-    catch(e){return 'UNAVAILABLE'}
-  }
-  function mcbNums(){
-    try{
-      var b=mcbBridge();
-      if(!b||typeof b.getSimNumbers!=='function'||!b.hasSimPermission())return [];
-      return String(b.getSimNumbers()||'').split(',').map(function(v){
-        var s=String(v||'').trim(),d=s.replace(/\D/g,'');
-        return d.length>=7&&d.length<=15?(s.charAt(0)==='+'?'+':'')+d:'';
-      }).filter(Boolean).filter(function(v,i,a){return a.indexOf(v)===i});
-    }catch(e){return []}
-  }
-  function mcbPermissionPanel(input){
-    var box=document.getElementById('mcbSimPermissionPanel');
-    if(!box){
-      box=document.createElement('div');box.id='mcbSimPermissionPanel';
-      box.style.cssText='margin:5px 0;padding:8px;border:1px solid #d5dbe5;border-radius:8px;background:#f8fafc;font-size:11px;color:#333';
-      input.insertAdjacentElement('afterend',box);
-    }
-    var status=mcbPermissionStatus(),allowed=status==='GRANTED';
-    if(box.dataset.permissionState===status)return;
-    box.dataset.permissionState=status;
-    box.innerHTML='';
-    var msg=document.createElement('div');
-    msg.textContent=allowed
-      ?'Permissão SIM concedida. Se o número continuar vazio, a operadora pode não o ter disponibilizado ao Android.'
-      :status==='SETTINGS_REQUIRED'
-        ?'A autorização foi bloqueada. Abra as Definições da aplicação e active Telefone.'
-        :'É necessária autorização para consultar os cartões SIM. Os dados só são lidos após a sua autorização.';
-    box.appendChild(msg);
-    if(!allowed){
-      var btn=document.createElement('button');
-      btn.type='button';btn.textContent=status==='SETTINGS_REQUIRED'?'ABRIR DEFINIÇÕES':'AUTORIZAR ACESSO AO SIM';
-      btn.style.cssText='margin-top:7px;padding:8px 12px;border-radius:7px;background:#800000;color:#fff;font-weight:bold';
-      btn.addEventListener('click',function(){
-        try{var b=mcbBridge();if(b&&b.requestSimPermission)b.requestSimPermission()}
-        catch(e){}
-        setTimeout(mcbFillSim,500);
-      });
-      box.appendChild(btn);
-    }
-  }
-  function mcbFillSim(){
-    // Preencher os campos de telefone dos formulários visíveis, não apenas mgTel.
-    var campos=Array.prototype.slice.call(document.querySelectorAll(
-      '#mgTel,input[name="telefone"],input[type="tel"],input[id*="Tel"],input[id*="tel"]'
-    )).filter(function(el){
-      if(!el||el.disabled||el.readOnly||el.type==='hidden')return false;
-      try{return !!(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden'}catch(e){return true}
-    });
-    var input=document.getElementById('mgTel')||campos[0];
-    if(!input)return;
-    if(campos.indexOf(input)<0)campos.unshift(input);
-    mcbPermissionPanel(input);
-    var nums=mcbNums(),sel=document.getElementById('mgSimSelect');
-    if(!nums.length)return;
-    if(nums.length===1){
-      if(sel&&sel.parentNode)sel.parentNode.removeChild(sel);
-      campos.forEach(function(el){if(!String(el.value||'').trim())el.value=nums[0]});
-      return;
-    }
-    var simKey=nums.join('|');
-    if(!sel){
-      sel=document.createElement('select');sel.id='mgSimSelect';
-      sel.setAttribute('aria-label','Seleccionar cartão SIM');
-      sel.style.cssText='width:100%;margin:5px 0;padding:10px;border:1px solid #2563eb;border-radius:10px;background:#fff;color:#111';
-      var first=document.createElement('option');first.value='';first.textContent='SELECCIONAR SIM';
-      sel.appendChild(first);
-      sel.addEventListener('change',function(){
-        if(sel.value)campos.forEach(function(el){if(!String(el.value||'').trim())el.value=sel.value});
-      });
-      input.insertAdjacentElement('afterend',sel);
-    }else{
-      while(sel.options.length>1)sel.remove(1);
-    }
-    nums.forEach(function(n,i){var o=document.createElement('option');o.value=n;o.textContent='SIM '+(i+1)+' — '+n;sel.appendChild(o)});
-    sel.dataset.simValues=simKey;
-  }
-  window.__mcbSimPronto=function(){mcbFillSim()};
-  function mcbWatch(){
-    mcbFillSim();
-    if(!mcbAutoAsked&&mcbPermissionStatus()!=='GRANTED'){
-      mcbAutoAsked=true;
-      try{var b=mcbBridge();if(b&&b.requestSimPermission)b.requestSimPermission()}catch(e){}
-    }
-    try{new MutationObserver(function(){mcbFillSim()}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mcbWatch,{once:true});
-  else mcbWatch();
-})();
 </script>
 </body>
 </html>
