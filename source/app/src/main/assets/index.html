@@ -17720,7 +17720,7 @@ function mgForm(next,back){ window.MG_BACK=back||''; window.__mgTelCadastroOk=''
 <div class="mg-fg" oninput="mgLimparErroCadastro()" onchange="mgLimparErroCadastro()">
 <input class="f" id="mgEmp" placeholder="NOME DA EMPRESA">
 <input class="f" id="mgAdm" placeholder="NOME DO ADMINISTRADOR (PROPRIETÁRIO)">
-<div class="mg-tel-validacao"><input class="f" id="mgTel" type="tel" inputmode="tel" placeholder="NÚMERO DE TELEFONE (ID)"><button type="button" id="mgValidarTelefoneBtn" onclick="mgValidarTelefoneCadastro()">VALIDAR</button></div>
+<input class="f" id="mgTel" type="tel" inputmode="tel" placeholder="NÚMERO DE TELEFONE (ID)">
 <input id="mgNif" placeholder="NIF (OPCIONAL)">
 <input id="mgWa" type="tel" inputmode="tel" placeholder="WHATSAPP">
 <input class="f" id="mgPw" type="password" placeholder="PALAVRA-PASSE">
@@ -17737,36 +17737,93 @@ function mgForm(next,back){ window.MG_BACK=back||''; window.__mgTelCadastroOk=''
 <button type="button" class="voltar-fixo" onclick="deviceBack()">← VOLTAR</button>`, 'mg-cadastro mg-compact'); }
 function mgErroCadastro(msg,campo){ var a=document.getElementById('mgErroCadastro'); if(a){ a.innerHTML='<span class="mg-seta"></span>'+msg; a.style.display='block'; } document.querySelectorAll('#mgOv.mg-cadastro .mg-erro-campo').forEach(function(el){ el.classList.remove('mg-erro-campo'); }); if(campo){ var el=document.getElementById(campo); if(el){ el.classList.add('mg-erro-campo'); try{el.focus({preventScroll:true});}catch(e){ try{el.focus();}catch(x){} } } } if(a){ try{a.scrollIntoView({behavior:'auto',block:'center'});}catch(e){} setTimeout(function(){ try{a.scrollIntoView({behavior:'auto',block:'center'});}catch(e){} },120); } }
 function mgLimparErroCadastro(){ var ti=document.getElementById('mgTel');if(ti&&window.__mgTelCadastroOk&&String(ti.value||'').replace(/\D/g,'')!==window.__mgTelCadastroOk)window.__mgTelCadastroOk=''; var a=document.getElementById('mgErroCadastro'); if(a){ a.style.display='none'; a.innerHTML=''; } document.querySelectorAll('#mgOv.mg-cadastro .mg-erro-campo').forEach(function(el){ el.classList.remove('mg-erro-campo'); }); }
-async function mgValidarTelefoneCadastro(){
-   var el=document.getElementById('mgTel'),tel=String(el&&el.value||'').replace(/\D/g,'');
-   if(!tel||tel.length<7||tel.length>15)return mgErroCadastro('Introduza um número de telefone válido.','mgTel');
-   if(window.__mgTelCadastroOk===tel)return aviso('Este número já foi confirmado por SMS.');
-   var fn=window.mcbConfirmarCodigoSms;
-   if(typeof fn!=='function')return mgErroCadastro('O módulo de confirmação SMS não está disponível.','mgTel');
-   var b=window.AndroidQR||window.MutacaNative||window.Android;
-   if(!b||typeof b.startVoiceCall!=='function')return mgErroCadastro('A chamada nativa não está disponível. Actualize o APK.','mgTel');
-   var chamada='';
-   try{chamada=String(b.startVoiceCall(tel)||'')}catch(e){chamada='CALL_FAILED'}
-   if(chamada==='SIM_PERMISSION_REQUIRED')return mgErroCadastro('Autorize o estado do cartão SIM nas permissões do Android e toque novamente em VALIDAR.','mgTel');
-   if(chamada==='NO_SIM')return mgErroCadastro('Nenhum cartão SIM activo foi detectado. Insira ou active um SIM antes de validar.','mgTel');
-   if(chamada==='NO_COVERAGE')return mgErroCadastro('Sem cobertura de rede móvel. Verifique as duas operadoras e tente novamente.','mgTel');
-   if(chamada==='CALL_BUSY')return mgErroCadastro('Existe outra chamada em curso. Termine-a e tente novamente.','mgTel');
-   if(chamada==='PERMISSION_REQUIRED')return mgErroCadastro('Autorize a permissão de chamadas do Android e toque novamente em VALIDAR.','mgTel');
-   if(chamada!=='STARTED')return mgErroCadastro('A operadora não permitiu iniciar a chamada. Verifique o SIM, saldo de voz e cobertura.','mgTel');
-   window.__mcbCallAutoEndOk=null;
-   try{showToast('A chamada será terminada automaticamente após 2 segundos. Não precisa atender.','info',3500)}catch(e){}
-   await new Promise(function(resolve){setTimeout(resolve,2300)});
-   if(window.__mcbCallAutoEndOk===false){
-     try{showToast('Este Android não autorizou o encerramento automático. Termine a chamada manualmente; a validação SMS continuará.','warning',6000)}catch(e){}
-   }
-   return await fn({tel:tel,pais:'Angola',titulo:'VALIDAÇÃO DO TELEFONE',descricao:'A chamada de verificação foi iniciada pela operadora. Confirme a titularidade inserindo o código de 6 dígitos recebido por SMS.',finalidade:'cadastro_empresa',onOk:function(){
-     window.__mgTelCadastroOk=tel;
-     var btn=document.getElementById('mgValidarTelefoneBtn');if(btn){btn.textContent='APROVADO';btn.style.background='#15803d'}
-     try{showToast('Número aprovado com sucesso.','success',5000)}catch(e){}
-   }});
- }
-window.__mcbCallAutoEndResult=function(ok){window.__mcbCallAutoEndOk=!!ok;};
-
+/* Validação automática de conta por SMS recebido neste aparelho.
+   O código nunca é apresentado no ecrã; só a recepção do SMS correcto aprova. */
+(function(){
+  var sessao=null, overlay=null;
+  function normalizarNumero(v){
+    var d=String(v||'').replace(/[^0-9]/g,'');
+    if(d.length===9)d='244'+d;
+    return '+'+d;
+  }
+  function mostrarEspera(){
+    if(overlay)return;
+    overlay=document.createElement('div');
+    overlay.id='mcbSmsWaitOverlay';
+    overlay.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+    overlay.innerHTML='<div style="background:#fff;color:#111;border-radius:12px;padding:22px 20px;min-width:220px;max-width:300px;text-align:center;font:700 14px Arial,sans-serif"><div style="width:34px;height:34px;border:4px solid #ddd;border-top-color:#2980b9;border-radius:50%;margin:0 auto 14px;animation:mcbSmsSpin .8s linear infinite"></div><div>A VALIDAR NÚMERO POR SMS…</div><div style="font-size:11px;font-weight:500;margin-top:7px;color:#555">Aguarde a confirmação automática.</div></div>';
+    if(!document.getElementById('mcbSmsSpinStyle')){
+      var style=document.createElement('style');style.id='mcbSmsSpinStyle';style.textContent='@keyframes mcbSmsSpin{to{transform:rotate(360deg)}}';document.head.appendChild(style);
+    }
+    document.body.appendChild(overlay);
+  }
+  function esconderEspera(){if(overlay){overlay.remove();overlay=null;}}
+  function esperarPermissao(ms){
+    return new Promise(function(resolve){
+      var done=false,t=setTimeout(function(){if(!done){done=true;resolve(false)}},ms);
+      window.__mcbSmsPermissionResult=function(ok){
+        if(done)return;done=true;clearTimeout(t);resolve(!!ok);
+      };
+    });
+  }
+  window.__mcbSmsRecebido=function(texto,remetente){
+    try{
+      if(!sessao||sessao.finalizada)return;
+      var corpo=String(texto||'');
+      var m=corpo.match(/(?:MUTACA(?:-BIZ)?\s*(?:CODIGO|CÓDIGO)?\s*[:#-]?\s*)(\d{6})/i)||corpo.match(/\b(\d{6})\b/);
+      if(!m||m[1]!==sessao.codigo)return;
+      sessao.recebido=true;
+      if(sessao.resolve)sessao.resolve(true);
+    }catch(e){}
+  };
+  window.mcbAguardarSmsCadastro=async function(numero){
+    var dig=String(numero||'').replace(/\D/g,'');
+    if(dig.length<7||dig.length>15){mgErroCadastro('Número de telefone inválido.','mgTel');return false;}
+    var bridge=window.MutacaSMS;
+    if(!bridge||typeof bridge.prepararRecepcaoSms!=='function'||typeof bridge.sendSms!=='function'){
+      mgErroCadastro('A recepção/envio SMS nativo não está disponível. Actualize o APK.','mgTel');return false;
+    }
+    if(sessao&&!sessao.finalizada){mgErroCadastro('Já existe uma validação SMS em curso. Aguarde.','mgTel');return false;}
+    var codigo=String(Math.floor(100000+Math.random()*900000));
+    var token={codigo:codigo,recebido:false,finalizada:false,resolve:null,timer:null};
+    sessao=token;mostrarEspera();
+    var inicio=Date.now();
+    try{
+      var preparado=false;
+      try{preparado=!!bridge.prepararRecepcaoSms();}catch(e){preparado=false;}
+      if(!preparado)preparado=await esperarPermissao(Math.max(1000,7000-(Date.now()-inicio)));
+      if(!preparado)throw new Error('SEM_PERMISSAO_SMS');
+      var destino=normalizarNumero(dig);
+      var mensagem='MUTACA-BIZ codigo de validacao: '+codigo+'. Nao partilhe este codigo.';
+      var enviado=false;
+      try{enviado=!!bridge.sendSms(destino,mensagem);}catch(e){enviado=false;}
+      if(!enviado)throw new Error('FALHA_ENVIO_SMS');
+      var restante=Math.max(0,7000-(Date.now()-inicio));
+      var recebido=await new Promise(function(resolve){
+        token.resolve=resolve;
+        if(token.recebido){resolve(true);return;}
+        token.timer=setTimeout(function(){resolve(false);},restante);
+      });
+      var duracao=Date.now()-inicio;
+      if(duracao<1000)await new Promise(function(resolve){setTimeout(resolve,1000-duracao);});
+      if(!recebido||!token.recebido)throw new Error('SMS_NAO_RECEBIDO');
+      window.__mgTelCadastroOk=dig;
+      return true;
+    }catch(err){
+      var msg=err&&err.message==='SEM_PERMISSAO_SMS'
+        ?'Autorize as permissões de envio e recepção de SMS e tente novamente.'
+        :err&&err.message==='FALHA_ENVIO_SMS'
+          ?'Não foi possível enviar o SMS. Verifique saldo, cobertura e permissões.'
+          :'O SMS de confirmação não chegou a este aparelho em 7 segundos. O cadastro não foi concluído.';
+      mgErroCadastro(msg,'mgTel');
+      return false;
+    }finally{
+      token.finalizada=true;
+      if(token.timer)clearTimeout(token.timer);
+      sessao=null;esconderEspera();
+    }
+  };
+})();
 async function mgRegistar(next,back){ const g=i=>document.getElementById(i).value.trim();
   const emp=g('mgEmp'),adm=g('mgAdm'),tel=g('mgTel').replace(/\D/g,''),pw=g('mgPw'),pw2=g('mgPw2'),gen=g('mgGen'),dia=+g('mgDia'),mes=+g('mgMes'),ano=+g('mgAno'),idade=g('mgIdade');
   if(!emp) return mgErroCadastro('Preencha o nome da empresa','mgEmp');
@@ -17779,7 +17836,7 @@ async function mgRegistar(next,back){ const g=i=>document.getElementById(i).valu
   if(tel.length<7||tel.length>15) return mgErroCadastro('Telefone inválido para a operadora do país','mgTel');
   if(pw!==pw2) return mgErroCadastro('Palavras-passe diferentes','mgPw2');
   if(!idade) return mgErroCadastro('Data de nascimento inválida','mgDia');
-  if(window.__mgTelCadastroOk!==tel)return mgErroCadastro('Toque em VALIDAR e confirme o código recebido por SMS antes de concluir o cadastro.','mgTel');
+  if(window.__mgTelCadastroOk!==tel){var _smsOk=await window.mcbAguardarSmsCadastro(tel);if(!_smsOk)return;}
   Object.assign(S.cfg,{loja:emp,adm:adm,id:tel,pw:pw,companyPhone:tel,nif:g('mgNif'),wa:g('mgWa'),tg:g('mgTg'),gmail:g('mgMail'),loc:g('mgLoc'),gen:gen,
     nasc:String(dia).padStart(2,'0')+'/'+String(mes).padStart(2,'0')+'/'+ano,idade:idade});
   mgDev(); mgSalvar();
