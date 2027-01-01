@@ -395,8 +395,8 @@ const SECURITY_PIN='';
    pelo SIM do aparelho. ONLINE: este endereço ligado a um backend/provedor
    SMS (ou window.MCB_SMS_ENDPOINT / localStorage mcb_sms_endpoint).
    O HTML sozinho não envia SMS sem ponte nativa ou serviço autorizado. */
-const VERIFICATION_ENDPOINT='/api/send-verification';
-let verificationSession=null;
+
+
 
 /* A base geográfica de pesquisa contém APENAS países. ${esc(T('PROVINCE'))}s, municípios,
    comunas e bairros pertencem aos dados dos próprios cadastros. */
@@ -1284,19 +1284,6 @@ async function submitOtherLink(f){
    Número já registado e recuperação NÃO usam este caminho tolerante:
    exigem o código confirmado (mcbConfirmarCodigoSms, módulo final). */
 function generateVerificationCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%1000000).padStart(6,'0')}
-async function sendVerificationCode(phone,purpose,code){
-  if(window.mcbEnviarSmsCodigo){try{var r=await window.mcbEnviarSmsCodigo(phone,code,purpose);return !!(r&&r.ok)}catch(e){return false}}
-  var url='';try{url=window.MCB_SMS_ENDPOINT||localStorage.getItem('mcb_sms_endpoint')||VERIFICATION_ENDPOINT||''}catch(e){url=VERIFICATION_ENDPOINT||''}
-  if(!url)return false;
-  if(url.charAt(0)==='/'&&!/^https?:$/.test(location.protocol))return false;
-  try{
-    var ctl=window.AbortController?new AbortController():null;
-    var t=ctl?setTimeout(function(){ctl.abort()},12000):0;
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone,code:code,purpose:purpose,channels:['sms'],text:'MUTACA-BIZ: o seu código de confirmação é '+code+'. Válido por 10 minutos. Não partilhe este código com ninguém.'}),signal:ctl?ctl.signal:undefined});
-    if(t)clearTimeout(t);
-    return r.ok;
-  }catch(e){return false}
-}
 var mcbSmsCadastroSessao=null,mcbSmsCadastroOverlay=null,mcbSmsPermResolve=null;
 function mcbSmsNumeroInternacional(phone,countryCode){
   var raw=String(phone||'').trim(),digits=raw.replace(/\\D/g,'');
@@ -1315,7 +1302,10 @@ function mcbSmsMostrarEspera(){
   document.body.appendChild(o);mcbSmsCadastroOverlay=o;
 }
 function mcbSmsEsconderEspera(){if(mcbSmsCadastroOverlay){mcbSmsCadastroOverlay.remove();mcbSmsCadastroOverlay=null}}
-window.__mcbSmsPermissionResult=function(ok){if(mcbSmsPermResolve){var r=mcbSmsPermResolve;mcbSmsPermResolve=null;r(!!ok)}};
+window.__mcbSmsPermissionResult=function(ok){
+  if(mcbSmsPermResolve){var r=mcbSmsPermResolve;mcbSmsPermResolve=null;r(!!ok)}
+  try{var fr=document.getElementById('mutacasellFrame'),w=fr&&fr.contentWindow;if(w&&typeof w.__mcbSmsPermissionResult==='function')w.__mcbSmsPermissionResult(!!ok)}catch(e){}
+};
 window.__mcbSmsRecebido=function(texto,remetente){
   try{
     var s=mcbSmsCadastroSessao,body=String(texto||'');
@@ -1359,17 +1349,6 @@ async function requestPhoneVerification(phone,purpose,onVerified,countryCode){
   }finally{
     sessao.finalizada=true;if(sessao.timer)clearTimeout(sessao.timer);mcbSmsCadastroSessao=null;mcbSmsEsconderEspera();
   }
-}
-function confirmPhoneVerification(){
-  if(!verificationSession)return;
-  const input=document.getElementById('verificationCodeInput');
-  const value=String((input&&input.value)||'').replace(/\D/g,'');
-  if(Date.now()>verificationSession.expires){verificationSession=null;closeModal();showToast(T('CODE_INVALID'),'error');return}
-  if(value!==verificationSession.code){verificationSession.tentativas=(verificationSession.tentativas||0)+1;
-    if(verificationSession.tentativas>=5){verificationSession=null;closeModal()}
-    showToast(T('CODE_INVALID'),'error');return}
-  const cb=verificationSession.onVerified;verificationSession=null;
-  closeModal();if(typeof cb==='function')cb();
 }
 function openLoginModal(fromNav=false){const html=`<form onsubmit="doLogin(this);return false;"><div class="form-field"><label>${esc(T('PHONE'))}</label><input name="telefone" required></div><div class="form-field"><label>${esc(T('PASSWORD'))} ou PIN</label><input name="pass" type="password" required></div><button class="btn-block btn-black">${esc(T('LOGIN'))}</button><button type="button" class="btn-block" onclick="window.mcbRecuperarPw&&mcbRecuperarPw()">ESQUECI A MINHA PALAVRA-PASSE</button></form>`;fromNav?openNavModal(T('LOGIN'),html):openModal(T('LOGIN'),html)}
 function doLogin(f){const loginId=f.telefone.value.trim(),pass=f.pass.value;const _lid=loginId.replace(/\D/g,''),_cands=S.accounts.filter(x=>x.telefone===loginId||(_lid.length>=7&&String(x.telefone||'').replace(/\D/g,'').slice(-9)===_lid.slice(-9)));const a=_cands.find(x=>(x.password&&x.password===pass)||(x.pin&&x.pin===pass)||(x.senha&&x.senha===pass))||_cands[0];if(!a){showToast(T('ID_NOT_FOUND'),'error');return}const plainOk=(a.password&&a.password===pass)||(a.pin&&a.pin===pass)||(a.senha&&a.senha===pass);if(!plainOk){if(a._passVerifier&&window.mcbMeshLoginVerifier){window.mcbMeshLoginVerifier(f,a,pass);return}showToast(T('INVALID'),'error');return}if(a.telefoneVerificado===false){showToast(T('INVALID'),'error');return}if(a.estado==='rejeitado'||a.estado==='BLOCKED'){showToast(mcb2StatusMsg(a.estado),'error',5200);return}S.logged=true;S.user=a;saveState();closeModal();renderApp();showToast(T('SESSION'),'success')}
