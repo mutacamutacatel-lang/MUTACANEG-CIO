@@ -7327,12 +7327,12 @@ window.mcbEntrarPortal=function(a){
  }catch(e){}
 };
 if(typeof window.requestPhoneVerification==='function'){var _rpvP=window.requestPhoneVerification;
- window.requestPhoneVerification=function(phone,purpose,cb){
+ window.requestPhoneVerification=function(phone,purpose,cb,countryCode){
   return _rpvP.call(this,phone,purpose,function(){
    var antes=(S.accounts||[]).length,r=cb.apply(this,arguments);
    window.mcbEntrarPortal((S.accounts||[]).slice(antes).filter(function(x){return x&&String(x.telefone)===String(phone).trim()})[0]);
    return r;
-  });
+  },countryCode);
  };
 }
 var _lastS=null,known={};
