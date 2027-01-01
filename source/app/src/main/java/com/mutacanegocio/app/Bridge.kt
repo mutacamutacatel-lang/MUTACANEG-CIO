@@ -136,11 +136,6 @@ class Bridge(
     @JavascriptInterface fun sendSMS(numero: String, texto: String): Boolean = sendSms(numero, texto)
     @JavascriptInterface fun enviarSms(numero: String, texto: String): Boolean = sendSms(numero, texto)
 
-    // ---------- chamada celular para validação complementar ----------
-    @JavascriptInterface fun startVoiceCall(numero: String): String {
-        return try { activity.iniciarChamada(numero) } catch (e: Throwable) { "CALL_FAILED" }
-    }
-
     // ---------- mapa / links externos ----------
     @JavascriptInterface fun openMap(lat: Double, lng: Double, rotulo: String): Boolean {
         val q = Uri.encode("$lat,$lng($rotulo)")
