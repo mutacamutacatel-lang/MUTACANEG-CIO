@@ -7,6 +7,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Looper
+import android.os.Handler
+import android.telecom.TelecomManager
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -56,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Inicia uma chamada celular normal; o Android apresenta a interface nativa. */
+    /** Chamada normal da operadora; tenta terminar automaticamente após 2 segundos. */
     fun iniciarChamada(numero: String): String {
         val digits = numero.filter { it.isDigit() }
         if (digits.length !in 7..15) return "INVALID_NUMBER"
@@ -66,17 +71,50 @@ class MainActivity : AppCompatActivity() {
             digits.startsWith("244") -> "+$digits"
             else -> "+$digits"
         }
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
+            != PackageManager.PERMISSION_GRANTED) {
+            pedirPermissoes(arrayOf(Manifest.permission.READ_PHONE_STATE), COD_SIM)
+            return "SIM_PERMISSION_REQUIRED"
+        }
+        val subscriptions = try {
+            @Suppress("MissingPermission")
+            getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList.orEmpty()
+        } catch (_: Throwable) { emptyList() }
+        if (subscriptions.isEmpty()) return "NO_SIM"
+
+        val hasCoverage = try {
+            subscriptions.any { info ->
+                val tm = getSystemService(TelephonyManager::class.java)
+                    ?.createForSubscriptionId(info.subscriptionId)
+                tm != null &&
+                    tm.simState == TelephonyManager.SIM_STATE_READY &&
+                    tm.networkOperator.isNotBlank()
+            }
+        } catch (_: Throwable) { false }
+        if (!hasCoverage) return "NO_COVERAGE"
+
+        val telecom = getSystemService(TelecomManager::class.java)
+        if (try { telecom?.isInCall == true } catch (_: Throwable) { false }) return "CALL_BUSY"
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE)
             != PackageManager.PERMISSION_GRANTED) {
             pedirPermissoes(arrayOf(Manifest.permission.CALL_PHONE), COD_CALL)
             return "PERMISSION_REQUIRED"
         }
+
         return try {
-            runOnUiThread {
-                startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(tel))))
-            }
+            startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(tel))))
+            Handler(Looper.getMainLooper()).postDelayed({
+                val terminou = try {
+                    val gestor = getSystemService(TelecomManager::class.java)
+                    if (gestor?.isInCall == true) gestor.endCall() else true
+                } catch (_: Throwable) { false }
+                js("try{window.__mcbCallAutoEndResult&&window.__mcbCallAutoEndResult(" +
+                    terminou.toString() + ")}catch(e){}")
+            }, 2000L)
             "STARTED"
-        } catch (e: Throwable) { "CALL_FAILED" }
+        } catch (_: SecurityException) { "PERMISSION_REQUIRED" }
+          catch (_: Throwable) { "CALL_FAILED" }
     }
 
     fun iniciarScan() {
