@@ -1,4 +1,4 @@
-name: Compilar MUTACANEGOCIO 1.7.18
+name: Compilar MUTACANEGOCIO 1.7.19
 
 on:
   push:
@@ -90,6 +90,10 @@ jobs:
           grep -q 'SEND_SMS' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           grep -q 'RECEIVE_SMS' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           grep -q 'SMS_RECEIVED' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          grep -q 'prepararRecepcaoSms' "$PROJECT_DIR/app/src/main/assets/index.html"
+          grep -q '__mcbSmsRecebido' "$PROJECT_DIR/app/src/main/assets/index.html"
+          if grep -q 'validarNumeroPorChamada' "$PROJECT_DIR/app/src/main/assets/index.html"; then echo '::error::A validação por chamada ainda está no HTML.'; exit 1; fi
+          if grep -Eq 'CALL_PHONE|ANSWER_PHONE_CALLS' "$PROJECT_DIR/app/src/main/AndroidManifest.xml"; then echo '::error::Permissões de chamada não devem existir.'; exit 1; fi
 
       - name: Validar cliente de espelhamento
         shell: bash
@@ -114,15 +118,15 @@ jobs:
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.18_debug.apk"
-          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.18_debug.apk"
-          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.18_debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_debug.apk"
+          test -s "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_debug.apk"
+          ls -lh "$GITHUB_WORKSPACE/output/MUTACANEGOCIO_1.7.19_debug.apk"
 
       - name: Publicar APK debug
         uses: actions/upload-artifact@v4
         with:
-          name: MUTACANEGOCIO-1.7.18-debug-apk
-          path: output/MUTACANEGOCIO_1.7.18_debug.apk
+          name: MUTACANEGOCIO-1.7.19-debug-apk
+          path: output/MUTACANEGOCIO_1.7.19_debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -132,8 +136,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create mutacanegocio-1.7.18-debug output/MUTACANEGOCIO_1.7.18_debug.apk \
+          gh release create mutacanegocio-1.7.19-debug output/MUTACANEGOCIO_1.7.19_debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "MUTACANEGOCIO 1.7.18 Debug" \
+            --title "MUTACANEGOCIO 1.7.19 Debug" \
             --notes "APK Debug com validação automática por SMS, recepção SMS_RECEIVED e confirmação local de código de 6 dígitos." \
             --latest
