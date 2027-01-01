@@ -71,8 +71,8 @@ for forbidden in ["AndroidSimReader", "TextRecognition", "play-services-mlkit"]:
     if forbidden in main or forbidden in bridge or forbidden in sim or forbidden in mesh:
         errors.append("Componente proibido encontrado: " + forbidden)
 
-for token in ["validarNumeroPorChamada", "MutacaCall", "verificationCodeInput", "confirmPhoneVerification"]:
-    if token in index or token in main or token in manifest:
+for token in ["validarNumeroPorChamada", "MutacaCall", "startVoiceCall", "iniciarChamada", "verificationCodeInput", "confirmPhoneVerification"]:
+    if token in index or token in main or token in manifest or token in bridge:
         errors.append("Método/campo antigo de chamada ou validação manual encontrado: " + token)
 
 request_start = index.find("async function requestPhoneVerification(")
